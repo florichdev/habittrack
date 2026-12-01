@@ -23,6 +23,7 @@ import ru.florichdev.habits.domain.model.HomeViewMode
 import ru.florichdev.habits.domain.model.ThemeMode
 import ru.florichdev.habits.domain.model.UiScale
 import ru.florichdev.habits.domain.model.UserSettings
+import ru.florichdev.habits.widget.HabitWidgetReceiver
 
 private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "habitflow_prefs")
 
@@ -75,10 +76,12 @@ class SettingsStore(private val context: Context) {
 
     suspend fun setThemeMode(mode: ThemeMode) {
         context.dataStore.edit { it[Keys.THEME] = mode.name }
+        HabitWidgetReceiver.requestUpdate(context)
     }
 
     suspend fun setAmoledBlack(enabled: Boolean) {
         context.dataStore.edit { it[Keys.AMOLED] = enabled }
+        HabitWidgetReceiver.requestUpdate(context)
     }
 
     suspend fun setDynamicColor(enabled: Boolean) {
@@ -101,6 +104,7 @@ class SettingsStore(private val context: Context) {
 
     suspend fun setGlassIntensity(intensity: Float) {
         context.dataStore.edit { it[Keys.GLASS_INTENSITY] = intensity.coerceIn(0f, 1f) }
+        HabitWidgetReceiver.requestUpdate(context)
     }
 
     suspend fun setUiScale(scale: UiScale) {
@@ -121,6 +125,7 @@ class SettingsStore(private val context: Context) {
 
     suspend fun setLanguage(lang: AppLanguage) {
         context.dataStore.edit { it[Keys.LANGUAGE] = lang.name }
+        HabitWidgetReceiver.requestUpdate(context)
     }
 
     suspend fun setDayCutoffHour(hour: Int) {

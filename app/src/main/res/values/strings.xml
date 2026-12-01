@@ -1,8 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Трекер привычек</string>
-    <string name="widget_title">Привычки на сегодня</string>
-    <string name="widget_desc">Быстрая отметка привычек на рабочем столе в 1 нажатие</string>
+    <string name="widget_title">Привычки · День (4×2)</string>
+    <string name="widget_desc">Список привычек на сегодня с отметкой в 1 нажатие (Liquid Glass)</string>
+    <string name="widget_compact_title">Привычки · Компакт (2×2)</string>
+    <string name="widget_compact_desc">Компактная плитка прогресса дня и быстрые отметки (Liquid Glass)</string>
+    <string name="widget_large_title">Привычки · Список (4×4)</string>
+    <string name="widget_large_desc">Расширенный список до 8 привычек и прогресс дня (Liquid Glass)</string>
     <string name="widget_empty">На сегодня привычек нет — нажмите, чтобы добавить</string>
     <string name="notif_channel_name">Напоминания о привычках</string>
     <string name="notif_channel_desc">Локальные напоминания о выполнении привычек</string>

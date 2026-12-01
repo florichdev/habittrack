@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -747,7 +748,8 @@ fun SettingsScreen(
                             onClick = onCheckUpdatesNow,
                             enabled = updateState !is UpdateCheckResult.Checking,
                             shape = CircleShape,
-                            modifier = Modifier.fillMaxWidth().height(46.dp)
+                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 46.dp)
                         ) {
                             if (updateState is UpdateCheckResult.Checking) {
                                 CircularProgressIndicator(
@@ -756,9 +758,22 @@ fun SettingsScreen(
                                     color = MaterialTheme.colorScheme.onPrimary
                                 )
                                 Spacer(Modifier.width(8.dp))
-                                Text(strings.checkingUpdates, textAlign = TextAlign.Center)
+                                Text(
+                                    strings.checkingUpdates,
+                                    textAlign = TextAlign.Center,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    overflow = TextOverflow.Ellipsis
+                                )
                             } else {
-                                Text(strings.checkUpdatesBtn, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+                                Text(
+                                    strings.checkUpdatesBtn,
+                                    fontWeight = FontWeight.Bold,
+                                    textAlign = TextAlign.Center,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    overflow = TextOverflow.Ellipsis
+                                )
                             }
                         }
 
@@ -828,9 +843,18 @@ fun SettingsScreen(
                         OutlinedButton(
                             onClick = { onOpenUrl("https://github.com/${BuildConfig.GITHUB_REPO}") },
                             shape = CircleShape,
-                            modifier = Modifier.fillMaxWidth().height(46.dp)
+                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 46.dp)
                         ) {
-                            Text("github.com/${BuildConfig.GITHUB_REPO}", fontSize = 12.5.sp, textAlign = TextAlign.Center)
+                            Text(
+                                text = "github.com/${BuildConfig.GITHUB_REPO}",
+                                style = MaterialTheme.typography.labelLarge,
+                                fontSize = 12.sp,
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis,
+                                textAlign = TextAlign.Center
+                            )
                         }
                     }
                 } else {

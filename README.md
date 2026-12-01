@@ -47,7 +47,7 @@
   - Настройка **размера интерфейса и шрифта**, **скругления карточек** и **плотности списка**.
   - **8 сменных иконок приложения** прямо в настройках (включая стили Стекло, Матовый металл, Неон, Бархатное золото, Закат и т. д.) с поддержкой монохромных иконок Android 13+.
 - **Удобный календарь и навигация:** неделя строго **с понедельника по воскресенье (Пн – Вс)**, годовая карта активности на 52 недели, формат дат `дд.мм.гггг`, сдвиг конца дня для «сов» (`00:00–05:00`), переключение языка (`Русский / English / Системный`) и корректный возврат жестом «Назад».
-- **Виджет рабочего стола и уведомления (Android):** нативный виджет с отметкой привычек в одно нажатие и локальные напоминания с кнопками **«Выполнено»** и **«Минимум»** прямо в шторке.
+- **Виджеты Liquid Glass и уведомления (Android):** 3 размера виджетов на рабочий стол (`2×2`, `4×2`, `4×4`) с отметкой привычек в одно нажатие, адаптацией под тему устройства и локальные напоминания с кнопками **«Выполнено»** и **«Минимум»** прямо в шторке.
 - **Резервные копии и выгрузка данных:** сохранение и восстановление полной базы в **JSON** и выгрузка истории в **CSV** для таблиц Excel (UTF-8 BOM, разделитель `;`, защита от подстановки формул).
 - **Проверка обновлений прямо в приложении:** доступ к интернету используется исключительно для проверки новых выпусков в [GitHub Releases](https://github.com/florichdev/habittrack/releases/latest) — без рекламы, трекеров и облачных серверов.
 
@@ -91,7 +91,7 @@ Launch directly in your browser — works 100% offline with full Android JSON ba
 - **Deep UI Customization:**
   - Light, Dark, and pure `#000000` **AMOLED** modes, dynamic wallpaper colors (Android 12+), plus a full **2D HSV Color Picker & `#HEX` input** for both the app theme and individual habits.
   - Adjustable **UI & text scale**, **card corner roundness**, **list density**, and **8 switchable launcher icons** (including Liquid Glass, Brushed Metal, Neon, Velvet Gold, Sunset, AMOLED).
-- **Calendar, Widget & Notifications:** ISO **Monday – Sunday** week view + 52-week heatmap, **Day Cutoff (`00:00–05:00`)** for night owls, instant `RU / EN` language switch, **1-tap Home Screen Widget**, and actionable notification shade buttons (`Done` / `Minimum`).
+- **Calendar, Widgets & Notifications:** ISO **Monday – Sunday** week view + 52-week heatmap, **Day Cutoff (`00:00–05:00`)** for night owls, instant `RU / EN` language switch, **3 Liquid Glass Home Screen Widgets (`2×2`, `4×2`, `4×4`)** with Light/Dark/AMOLED adaptation, and actionable notification shade buttons (`Done` / `Minimum`).
 - **Data Portability:** local **JSON** backup/restore (fully compatible between Android & iOS/PC Web App) and Excel-ready **CSV** export.
 - **In-App GitHub Releases Updater:** internet access is used strictly to check [GitHub Releases](https://github.com/florichdev/habittrack/releases/latest) for new versions — zero ads or telemetry.
 
