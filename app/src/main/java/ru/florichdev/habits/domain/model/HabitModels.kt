@@ -40,8 +40,12 @@ enum class CardDensity(val padDp: Int, val gapDp: Int) {
 
 enum class AppIconStyle(val aliasSuffix: String) {
     EXPRESSIVE_2026(".LauncherExpressive"),
+    LIQUID_GLASS(".LauncherLiquidGlass"),
+    METAL(".LauncherMetal"),
     GOOGLE_QUAD(".LauncherGoogleQuad"),
     SUNSET(".LauncherSunset"),
+    NEON_CYBER(".LauncherNeon"),
+    VELVET_GOLD(".LauncherGold"),
     AMOLED(".LauncherAmoled")
 }
 
@@ -134,6 +138,7 @@ data class UserSettings(
     val dynamicColor: Boolean = true,
     val accentPreset: AccentPreset = AccentPreset.EMERALD,
     val customAccentArgb: Long? = null,
+    val glassIntensity: Float = 0.55f,
     val uiScale: UiScale = UiScale.NORMAL,
     val cornerStyle: CornerStyle = CornerStyle.EXPRESSIVE,
     val cardDensity: CardDensity = CardDensity.COMFORTABLE,

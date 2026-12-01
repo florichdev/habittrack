@@ -1,0 +1,26 @@
+{
+  "name": "Трекер привычек — HabitTrack",
+  "short_name": "Привычки",
+  "description": "Приватный офлайн-трекер привычек с мини-целями, паузами и эффектом Liquid Glass",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0B1016",
+  "theme_color": "#0B1016",
+  "lang": "ru",
+  "icons": [
+    {
+      "src": "apple-touch-icon.png",
+      "sizes": "180x180",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

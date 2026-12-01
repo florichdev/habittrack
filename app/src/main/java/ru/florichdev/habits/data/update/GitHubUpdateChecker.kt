@@ -37,6 +37,7 @@ object GitHubUpdateChecker {
         repo: String = BuildConfig.GITHUB_REPO,
         currentVersion: String = BuildConfig.VERSION_NAME
     ): UpdateCheckResult {
+        if (!BuildConfig.ENABLE_UPDATER) return UpdateCheckResult.Idle
         return withContext(Dispatchers.IO) {
             runCatching {
                 val apiUrl = "https://api.github.com/repos/$repo/releases/latest"

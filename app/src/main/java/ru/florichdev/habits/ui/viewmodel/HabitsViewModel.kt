@@ -11,6 +11,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import ru.florichdev.habits.BuildConfig
 import ru.florichdev.habits.data.prefs.SettingsStore
 import ru.florichdev.habits.data.repository.HabitRepository
 import ru.florichdev.habits.data.update.GitHubUpdateChecker
@@ -100,10 +101,12 @@ class HabitsViewModel(
     val updateState: StateFlow<UpdateCheckResult> = _updateState.asStateFlow()
 
     init {
-        viewModelScope.launch {
-            val s = settingsStore.settingsFlow.first()
-            if (s.autoCheckUpdates) {
-                checkForUpdates(silent = true)
+        if (BuildConfig.ENABLE_UPDATER) {
+            viewModelScope.launch {
+                val s = settingsStore.settingsFlow.first()
+                if (s.autoCheckUpdates) {
+                    checkForUpdates(silent = true)
+                }
             }
         }
     }
@@ -255,15 +258,18 @@ class HabitsViewModel(
     fun setDynamicColor(enabled: Boolean) = viewModelScope.launch { settingsStore.setDynamicColor(enabled) }
     fun setAccentPreset(preset: AccentPreset) = viewModelScope.launch { settingsStore.setAccentPreset(preset) }
     fun setCustomAccent(argb: Long?) = viewModelScope.launch { settingsStore.setCustomAccentArgb(argb) }
+    fun setGlassIntensity(intensity: Float) = viewModelScope.launch { settingsStore.setGlassIntensity(intensity) }
     fun setUiScale(scale: UiScale) = viewModelScope.launch { settingsStore.setUiScale(scale) }
     fun setCornerStyle(style: CornerStyle) = viewModelScope.launch { settingsStore.setCornerStyle(style) }
     fun setCardDensity(density: CardDensity) = viewModelScope.launch { settingsStore.setCardDensity(density) }
     fun setAppIconStyle(style: AppIconStyle) = viewModelScope.launch { settingsStore.setAppIconStyle(style) }
+    suspend fun setAppIconStyleImmediate(style: AppIconStyle) { settingsStore.setAppIconStyle(style) }
     fun setLanguage(lang: AppLanguage) = viewModelScope.launch { settingsStore.setLanguage(lang) }
     fun setDayCutoff(hour: Int) = viewModelScope.launch { settingsStore.setDayCutoffHour(hour) }
     fun setAutoCheckUpdates(enabled: Boolean) = viewModelScope.launch { settingsStore.setAutoCheckUpdates(enabled) }
 
     fun checkForUpdates(silent: Boolean = false) = viewModelScope.launch {
+        if (!BuildConfig.ENABLE_UPDATER) return@launch
         if (!silent) _updateState.value = UpdateCheckResult.Checking
         val result = GitHubUpdateChecker.checkLatestRelease()
         if (silent && result !is UpdateCheckResult.UpdateAvailable) {

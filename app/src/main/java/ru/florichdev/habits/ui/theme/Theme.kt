@@ -2,7 +2,11 @@ package ru.florichdev.habits.ui.theme
 
 import android.graphics.Color as AndroidColor
 import android.os.Build
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
@@ -13,17 +17,31 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import ru.florichdev.habits.R
 import ru.florichdev.habits.domain.model.AccentPreset
 import ru.florichdev.habits.domain.model.ThemeMode
 import ru.florichdev.habits.domain.model.UserSettings
+
+val MontserratFontFamily = FontFamily(
+    Font(R.font.montserrat_regular, FontWeight.Normal),
+    Font(R.font.montserrat_medium, FontWeight.Medium),
+    Font(R.font.montserrat_semibold, FontWeight.SemiBold),
+    Font(R.font.montserrat_bold, FontWeight.Bold),
+    Font(R.font.montserrat_extrabold, FontWeight.ExtraBold)
+)
 
 data class HabitSemanticColors(
     val done: Color,
@@ -43,7 +61,10 @@ data class UiTokens(
     val bubbleRadius: Dp = 12.dp,
     val cardPadding: Dp = 16.dp,
     val itemGap: Dp = 12.dp,
-    val bubbleSize: Dp = 38.dp
+    val bubbleSize: Dp = 38.dp,
+    val glassIntensity: Float = 0.55f,
+    val isDark: Boolean = true,
+    val useAmoled: Boolean = false
 )
 
 val LocalSemanticColors = staticCompositionLocalOf {
@@ -62,14 +83,14 @@ val LocalSemanticColors = staticCompositionLocalOf {
 val LocalUiTokens = staticCompositionLocalOf { UiTokens() }
 
 val HabitPaletteColors = listOf(
-    0xFF00BFA5L, // Expressive Emerald
-    0xFF0EA5E9L, // Ocean Sky
-    0xFF6366F1L, // Indigo
-    0xFFA855F7L, // Vivid Violet
-    0xFFEC4899L, // Expressive Pink
-    0xFFF97316L, // Coral Orange
-    0xFF22C55EL, // Fresh Green
-    0xFFEAB308L  // Warm Gold
+    0xFF00BFA5L,
+    0xFF0EA5E9L,
+    0xFF6366F1L,
+    0xFFA855F7L,
+    0xFFEC4899L,
+    0xFFF97316L,
+    0xFF22C55EL,
+    0xFFEAB308L
 )
 
 fun AccentPreset.swatchColor(): Color = when (this) {
@@ -95,9 +116,6 @@ private data class AccentTones(
     val onPContDark: Color
 )
 
-/**
- * Generates a harmonious, high-contrast Material 3 tonal palette from ANY arbitrary RGB/HEX color.
- */
 private fun tonesFromCustomArgb(argb: Long): AccentTones {
     val hsv = FloatArray(3)
     AndroidColor.colorToHSV(argb.toInt(), hsv)
@@ -143,19 +161,19 @@ private fun buildColorScheme(tones: AccentTones, dark: Boolean): ColorScheme {
             onSecondary = contrastingOnColor(pDark),
             secondaryContainer = pContDark.copy(alpha = 0.72f),
             onSecondaryContainer = onPContDark,
-            background = Color(0xFF0F1316),
+            background = Color(0xFF0B1016),
             onBackground = Color(0xFFF1F5F9),
-            surface = Color(0xFF161C20),
+            surface = Color(0xFF141B23),
             onSurface = Color(0xFFF1F5F9),
-            surfaceVariant = Color(0xFF212A30),
-            onSurfaceVariant = Color(0xFF9AA7B4),
-            surfaceContainerLowest = Color(0xFF0B0E11),
-            surfaceContainerLow = Color(0xFF141A1E),
-            surfaceContainer = Color(0xFF1A2227),
-            surfaceContainerHigh = Color(0xFF222C33),
-            surfaceContainerHighest = Color(0xFF2B3740),
-            outline = Color(0xFF33414C),
-            outlineVariant = Color(0xFF232E36),
+            surfaceVariant = Color(0xFF1F2A36),
+            onSurfaceVariant = Color(0xFF9EB0C0),
+            surfaceContainerLowest = Color(0xFF090D12),
+            surfaceContainerLow = Color(0xFF121820),
+            surfaceContainer = Color(0xFF17202A),
+            surfaceContainerHigh = Color(0xFF1F2B38),
+            surfaceContainerHighest = Color(0xFF283645),
+            outline = Color(0xFF334454),
+            outlineVariant = Color(0xFF23303C),
             error = Color(0xFFFF8A9B)
         )
     } else {
@@ -168,19 +186,19 @@ private fun buildColorScheme(tones: AccentTones, dark: Boolean): ColorScheme {
             onSecondary = contrastingOnColor(pLight),
             secondaryContainer = pContLight.copy(alpha = 0.72f),
             onSecondaryContainer = onPContLight,
-            background = Color(0xFFF3F6F8),
+            background = Color(0xFFEEF4F8),
             onBackground = Color(0xFF0F172A),
             surface = Color(0xFFFFFFFF),
             onSurface = Color(0xFF0F172A),
-            surfaceVariant = Color(0xFFE6EDF1),
-            onSurfaceVariant = Color(0xFF52606D),
+            surfaceVariant = Color(0xFFE3ECF2),
+            onSurfaceVariant = Color(0xFF4B5C6B),
             surfaceContainerLowest = Color(0xFFFFFFFF),
-            surfaceContainerLow = Color(0xFFFAFCFD),
+            surfaceContainerLow = Color(0xFFF7FAFC),
             surfaceContainer = Color(0xFFFFFFFF),
-            surfaceContainerHigh = Color(0xFFEBF1F4),
-            surfaceContainerHighest = Color(0xFFE1E9EE),
+            surfaceContainerHigh = Color(0xFFE7EFF5),
+            surfaceContainerHighest = Color(0xFFDBE6EE),
             outline = Color(0xFFCBD5E1),
-            outlineVariant = Color(0xFFE2E8F0),
+            outlineVariant = Color(0xFFDAE4EC),
             error = Color(0xFFDC2626)
         )
     }
@@ -227,18 +245,71 @@ private fun presetScheme(preset: AccentPreset, dark: Boolean): ColorScheme {
 private fun scaledTypography(factor: Float): Typography {
     fun s(base: Float) = (base * factor).sp
     return Typography(
-        headlineMedium = TextStyle(fontSize = s(25f), lineHeight = s(32f), fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.4).sp),
-        headlineSmall = TextStyle(fontSize = s(21f), lineHeight = s(28f), fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.2).sp),
-        titleLarge = TextStyle(fontSize = s(18.5f), lineHeight = s(25f), fontWeight = FontWeight.Bold, letterSpacing = (-0.1).sp),
-        titleMedium = TextStyle(fontSize = s(15.5f), lineHeight = s(21f), fontWeight = FontWeight.SemiBold),
-        titleSmall = TextStyle(fontSize = s(13f), lineHeight = s(18f), fontWeight = FontWeight.Bold, letterSpacing = 0.3.sp),
-        bodyLarge = TextStyle(fontSize = s(15f), lineHeight = s(22f), fontWeight = FontWeight.Normal),
-        bodyMedium = TextStyle(fontSize = s(14f), lineHeight = s(20f), fontWeight = FontWeight.Normal),
-        bodySmall = TextStyle(fontSize = s(12.5f), lineHeight = s(17.5f), fontWeight = FontWeight.Normal),
-        labelLarge = TextStyle(fontSize = s(13f), lineHeight = s(18f), fontWeight = FontWeight.SemiBold),
-        labelMedium = TextStyle(fontSize = s(12f), lineHeight = s(16f), fontWeight = FontWeight.SemiBold),
-        labelSmall = TextStyle(fontSize = s(11f), lineHeight = s(14.5f), fontWeight = FontWeight.Medium)
+        headlineMedium = TextStyle(fontFamily = MontserratFontFamily, fontSize = s(23f), lineHeight = s(30f), fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.4).sp),
+        headlineSmall = TextStyle(fontFamily = MontserratFontFamily, fontSize = s(19.5f), lineHeight = s(26f), fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.2).sp),
+        titleLarge = TextStyle(fontFamily = MontserratFontFamily, fontSize = s(17.5f), lineHeight = s(24f), fontWeight = FontWeight.Bold, letterSpacing = (-0.1).sp),
+        titleMedium = TextStyle(fontFamily = MontserratFontFamily, fontSize = s(15f), lineHeight = s(21f), fontWeight = FontWeight.SemiBold),
+        titleSmall = TextStyle(fontFamily = MontserratFontFamily, fontSize = s(12.5f), lineHeight = s(18f), fontWeight = FontWeight.Bold, letterSpacing = 0.2.sp),
+        bodyLarge = TextStyle(fontFamily = MontserratFontFamily, fontSize = s(14.5f), lineHeight = s(21f), fontWeight = FontWeight.Normal),
+        bodyMedium = TextStyle(fontFamily = MontserratFontFamily, fontSize = s(13.5f), lineHeight = s(19.5f), fontWeight = FontWeight.Normal),
+        bodySmall = TextStyle(fontFamily = MontserratFontFamily, fontSize = s(12f), lineHeight = s(17f), fontWeight = FontWeight.Normal),
+        labelLarge = TextStyle(fontFamily = MontserratFontFamily, fontSize = s(12.5f), lineHeight = s(17.5f), fontWeight = FontWeight.SemiBold),
+        labelMedium = TextStyle(fontFamily = MontserratFontFamily, fontSize = s(11.5f), lineHeight = s(15.5f), fontWeight = FontWeight.SemiBold),
+        labelSmall = TextStyle(fontFamily = MontserratFontFamily, fontSize = s(10.5f), lineHeight = s(14f), fontWeight = FontWeight.Medium)
     )
+}
+
+/**
+ * Luminous ambient Liquid Glass aurora backdrop rendered behind the app Scaffold.
+ * Scales smoothly with glassIntensity (0f = flat solid background, 1f = vivid crystal depth).
+ */
+@Composable
+fun LiquidGlassBackdrop(modifier: Modifier = Modifier) {
+    val tokens = LocalUiTokens.current
+    val cs = MaterialTheme.colorScheme
+    val g = tokens.glassIntensity.coerceIn(0f, 1f)
+
+    Box(modifier = modifier.fillMaxSize().background(cs.background)) {
+        if (g > 0.01f) {
+            val orbScale = if (tokens.useAmoled) g * 0.42f else g
+            val primaryOrbAlpha = (if (tokens.isDark) 0.30f else 0.24f) * orbScale
+            val secondaryOrbAlpha = (if (tokens.isDark) 0.24f else 0.18f) * orbScale
+            val accentColor = cs.primary
+            val complementColor = if (tokens.isDark) Color(0xFF6366F1) else Color(0xFF38BDF8)
+
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                val w = size.width
+                val h = size.height
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(accentColor.copy(alpha = primaryOrbAlpha), Color.Transparent),
+                        center = Offset(w * 0.14f, h * 0.10f),
+                        radius = w * 0.85f
+                    ),
+                    radius = w * 0.85f,
+                    center = Offset(w * 0.14f, h * 0.10f)
+                )
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(complementColor.copy(alpha = secondaryOrbAlpha), Color.Transparent),
+                        center = Offset(w * 0.88f, h * 0.36f),
+                        radius = w * 0.78f
+                    ),
+                    radius = w * 0.78f,
+                    center = Offset(w * 0.88f, h * 0.36f)
+                )
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(accentColor.copy(alpha = secondaryOrbAlpha * 0.8f), Color.Transparent),
+                        center = Offset(w * 0.32f, h * 0.84f),
+                        radius = w * 0.80f
+                    ),
+                    radius = w * 0.80f,
+                    center = Offset(w * 0.32f, h * 0.84f)
+                )
+            }
+        }
+    }
 }
 
 @Composable
@@ -270,14 +341,14 @@ fun HabitTrackTheme(
     val colorScheme = if (useAmoled) {
         baseScheme.copy(
             background = Color(0xFF000000),
-            surface = Color(0xFF0D1013),
+            surface = Color(0xFF0D1014),
             surfaceContainerLowest = Color(0xFF000000),
-            surfaceContainerLow = Color(0xFF0B0E11),
-            surfaceContainer = Color(0xFF111519),
-            surfaceContainerHigh = Color(0xFF181E24),
-            surfaceContainerHighest = Color(0xFF202830),
-            surfaceVariant = Color(0xFF171D22),
-            outlineVariant = Color(0xFF1E262E)
+            surfaceContainerLow = Color(0xFF0B0E12),
+            surfaceContainer = Color(0xFF11161C),
+            surfaceContainerHigh = Color(0xFF182028),
+            surfaceContainerHighest = Color(0xFF202A34),
+            surfaceVariant = Color(0xFF171E25),
+            outlineVariant = Color(0xFF1E2832)
         )
     } else {
         baseScheme
@@ -289,7 +360,7 @@ fun HabitTrackTheme(
             minDone = Color(0xFFF59E0B),
             frozen = Color(0xFF38BDF8),
             missed = Color(0xFFFB7185),
-            emptyCell = if (useAmoled) Color(0xFF171D22) else colorScheme.surfaceContainerHigh,
+            emptyCell = if (useAmoled) Color(0xFF171E25) else colorScheme.surfaceContainerHigh,
             cardSurface = colorScheme.surfaceContainer,
             cardSurfaceElevated = colorScheme.surfaceContainerHigh,
             subtleOutline = colorScheme.outlineVariant
@@ -315,7 +386,10 @@ fun HabitTrackTheme(
         bubbleRadius = settings.cornerStyle.bubbleDp.dp,
         cardPadding = settings.cardDensity.padDp.dp,
         itemGap = settings.cardDensity.gapDp.dp,
-        bubbleSize = (38f * scale).dp
+        bubbleSize = (38f * scale).dp,
+        glassIntensity = settings.glassIntensity.coerceIn(0f, 1f),
+        isDark = isDark,
+        useAmoled = useAmoled
     )
 
     CompositionLocalProvider(

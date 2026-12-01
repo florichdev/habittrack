@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Machined brushed steel ring -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeWidth="6.4"
+        android:strokeLineCap="round"
+        android:pathData="M54,26 A28,28 0 1,1 53.99,26 Z">
+        <aapt:attr name="android:strokeColor">
+            <gradient android:startX="26" android:startY="26" android:endX="82" android:endY="82" android:type="linear">
+                <item android:color="#F8FAFC" android:offset="0.0" />
+                <item android:color="#94A3B8" android:offset="0.35" />
+                <item android:color="#E2E8F0" android:offset="0.65" />
+                <item android:color="#64748B" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <!-- Polished chrome checkmark -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeWidth="7.2"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M41,55 L50,64 L68,44">
+        <aapt:attr name="android:strokeColor">
+            <gradient android:startX="40" android:startY="44" android:endX="68" android:endY="64" android:type="linear">
+                <item android:color="#FFFFFF" android:offset="0.0" />
+                <item android:color="#CBD5E1" android:offset="0.55" />
+                <item android:color="#F1F5F9" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+</vector>

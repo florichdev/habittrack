@@ -26,7 +26,6 @@ import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -37,6 +36,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.StrokeCap
@@ -83,6 +83,57 @@ fun expressiveGroupShape(pos: ExpressiveGroupPos): Shape {
     }
 }
 
+/**
+ * Liquid Glass modifier: adapts smoothly from solid opaque Material 3 (glassIntensity = 0f)
+ * to translucent frosted Liquid Glass with specular diagonal sheen and refractive rim (glassIntensity = 1f).
+ */
+@Composable
+fun Modifier.liquidGlassSurface(
+    shape: Shape,
+    baseColor: Color = LocalSemanticColors.current.cardSurface
+): Modifier {
+    val tokens = LocalUiTokens.current
+    val cs = MaterialTheme.colorScheme
+    val g = tokens.glassIntensity.coerceIn(0f, 1f)
+
+    if (g <= 0.01f) {
+        return this
+            .clip(shape)
+            .background(baseColor)
+    }
+
+    val fillAlpha = 1f - (0.58f * g) // 1.0 -> 0.42 translucent crystal glass
+    val topSheenAlpha = (if (tokens.isDark) 0.16f else 0.62f) * g
+    val bottomTintAlpha = (if (tokens.isDark) 0.07f else 0.12f) * g
+    val rimTopAlpha = (if (tokens.isDark) 0.34f else 0.85f) * g
+    val rimMidAlpha = (if (tokens.isDark) 0.16f else 0.28f) * g
+    val rimBotAlpha = (if (tokens.isDark) 0.12f else 0.35f) * g
+
+    return this
+        .clip(shape)
+        .background(baseColor.copy(alpha = fillAlpha))
+        .background(
+            brush = Brush.linearGradient(
+                colors = listOf(
+                    Color.White.copy(alpha = topSheenAlpha),
+                    Color.Transparent,
+                    cs.primary.copy(alpha = bottomTintAlpha)
+                )
+            )
+        )
+        .border(
+            width = 1.dp,
+            brush = Brush.linearGradient(
+                colors = listOf(
+                    Color.White.copy(alpha = rimTopAlpha),
+                    cs.primary.copy(alpha = rimMidAlpha),
+                    Color.White.copy(alpha = rimBotAlpha)
+                )
+            ),
+            shape = shape
+        )
+}
+
 @Composable
 fun ExpressiveCard(
     modifier: Modifier = Modifier,
@@ -92,20 +143,15 @@ fun ExpressiveCard(
     horizontalAlignment: Alignment.Horizontal = Alignment.Start,
     content: @Composable ColumnScope.() -> Unit
 ) {
-    Surface(
-        modifier = modifier.fillMaxWidth(),
-        shape = expressiveGroupShape(position),
-        color = containerColor,
-        tonalElevation = 0.dp
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(padding),
-            horizontalAlignment = horizontalAlignment,
-            content = content
-        )
-    }
+    val shape = expressiveGroupShape(position)
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .liquidGlassSurface(shape = shape, baseColor = containerColor)
+            .padding(padding),
+        horizontalAlignment = horizontalAlignment,
+        content = content
+    )
 }
 
 @Composable
@@ -130,11 +176,11 @@ fun ExpressiveIconBadge(
     size: Dp = 40.dp
 ) {
     val t = LocalUiTokens.current
+    val shape = RoundedCornerShape((t.cardRadius * 0.52f).coerceIn(10.dp, 16.dp))
     Box(
         modifier = Modifier
             .size(size)
-            .clip(RoundedCornerShape((t.cardRadius * 0.52f).coerceIn(10.dp, 16.dp)))
-            .background(containerColor),
+            .liquidGlassSurface(shape = shape, baseColor = containerColor),
         contentAlignment = Alignment.Center
     ) {
         Icon(imageVector = icon, contentDescription = null, tint = tint, modifier = Modifier.size(20.dp))
@@ -166,7 +212,8 @@ fun HabitDayBubble(
         status == DayStatus.MIN_DONE -> sem.minDone.copy(alpha = 0.22f)
         status == DayStatus.FROZEN -> sem.frozen.copy(alpha = 0.22f)
         status == DayStatus.MISSED -> sem.missed.copy(alpha = 0.16f)
-        else -> if (isScheduled) sem.emptyCell else sem.emptyCell.copy(alpha = 0.42f)
+        else -> if (isScheduled) sem.emptyCell.copy(alpha = 1f - tokens.glassIntensity * 0.35f)
+                else sem.emptyCell.copy(alpha = 0.38f)
     }
 
     val borderColor = when {
@@ -175,7 +222,7 @@ fun HabitDayBubble(
         status == DayStatus.MIN_DONE -> sem.minDone
         status == DayStatus.FROZEN -> sem.frozen
         status == DayStatus.MISSED -> sem.missed.copy(alpha = 0.7f)
-        else -> if (isToday) accentColor else Color.Transparent
+        else -> if (isToday) accentColor else Color.White.copy(alpha = if (tokens.isDark) 0.08f * tokens.glassIntensity else 0.35f * tokens.glassIntensity)
     }
 
     Box(
@@ -185,7 +232,7 @@ fun HabitDayBubble(
             .clip(shape)
             .background(fillColor)
             .border(
-                width = if (borderColor != Color.Transparent) (if (isToday && status == DayStatus.NONE) 2.dp else 1.5.dp) else 0.dp,
+                width = if (borderColor != Color.Transparent) (if (isToday && status == DayStatus.NONE) 2.dp else 1.2.dp) else 0.dp,
                 color = borderColor,
                 shape = shape
             )
@@ -209,7 +256,7 @@ fun HabitDayBubble(
                         Text(
                             text = numericText,
                             color = onAccent,
-                            fontSize = (11f * tokens.scale).sp,
+                            fontSize = (10.5f * tokens.scale).sp,
                             fontWeight = FontWeight.ExtraBold,
                             textAlign = TextAlign.Center,
                             maxLines = 1
@@ -227,7 +274,7 @@ fun HabitDayBubble(
                     Text(
                         text = numericText ?: "½",
                         color = sem.minDone,
-                        fontSize = (11.5f * tokens.scale).sp,
+                        fontSize = (11f * tokens.scale).sp,
                         fontWeight = FontWeight.ExtraBold,
                         textAlign = TextAlign.Center,
                         maxLines = 1
@@ -265,7 +312,7 @@ fun HabitDayBubble(
                         Text(
                             text = numericText,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            fontSize = (10f * tokens.scale).sp,
+                            fontSize = (9.5f * tokens.scale).sp,
                             fontWeight = FontWeight.Medium,
                             textAlign = TextAlign.Center,
                             maxLines = 1
@@ -373,7 +420,7 @@ fun WeekdayBarChart(
                     text = "$pct%",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    fontSize = 10.sp,
+                    fontSize = 9.5.sp,
                     maxLines = 1,
                     softWrap = false
                 )
@@ -418,37 +465,33 @@ fun MetricPill(
 ) {
     val sem = LocalSemanticColors.current
     val tokens = LocalUiTokens.current
-    Surface(
-        modifier = modifier.fillMaxHeight(),
-        shape = RoundedCornerShape((tokens.cardRadius * 0.8f).coerceIn(14.dp, 22.dp)),
-        color = sem.cardSurface
+    val shape = RoundedCornerShape((tokens.cardRadius * 0.8f).coerceIn(14.dp, 22.dp))
+    Column(
+        modifier = modifier
+            .fillMaxHeight()
+            .liquidGlassSurface(shape = shape, baseColor = sem.cardSurface)
+            .padding(horizontal = 8.dp, vertical = 14.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 8.dp, vertical = 14.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center
-        ) {
-            Text(
-                text = value,
-                style = MaterialTheme.typography.titleLarge,
-                color = valueColor,
-                fontWeight = FontWeight.ExtraBold,
-                textAlign = TextAlign.Center,
-                maxLines = 1,
-                softWrap = false,
-                overflow = TextOverflow.Ellipsis
-            )
-            Spacer(Modifier.height(4.dp))
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis
-            )
-        }
+        Text(
+            text = value,
+            style = MaterialTheme.typography.titleLarge,
+            color = valueColor,
+            fontWeight = FontWeight.ExtraBold,
+            textAlign = TextAlign.Center,
+            maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Ellipsis
+        )
+        Spacer(Modifier.height(4.dp))
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis
+        )
     }
 }

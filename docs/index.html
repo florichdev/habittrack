@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, maximum-scale=1.0, user-scalable=no" />
+  <title>Трекер привычек · HabitTrack</title>
+  <meta name="description" content="Бесплатный офлайн-трекер привычек с мини-целями, паузами и эффектом Liquid Glass для iOS, Android и ПК." />
+  <meta name="theme-color" content="#0B1016" id="metaThemeColor" />
+
+  <!-- iOS Standalone PWA Support -->
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Привычки" />
+  <link rel="apple-touch-icon" href="apple-touch-icon.png" />
+  <link rel="icon" type="image/png" href="icon.png" />
+  <link rel="manifest" href="manifest.json" />
+
+  <!-- Montserrat Font (cached offline by Service Worker) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- Luminous Liquid Glass Aurora Backdrop -->
+  <div class="aurora-bg" aria-hidden="true">
+    <div class="orb orb-1"></div>
+    <div class="orb orb-2"></div>
+    <div class="orb orb-3"></div>
+  </div>
+
+  <div class="app-shell">
+    <!-- Desktop Sidebar (visible on >= 900px) -->
+    <aside class="sidebar glass-surface" id="desktopSidebar">
+      <div class="sidebar-brand">
+        <img src="icon.png" alt="HabitTrack" class="brand-icon" />
+        <div>
+          <div class="brand-title" id="sidebarTitle">Трекер привычек</div>
+          <div class="brand-sub" id="sidebarDate"></div>
+        </div>
+      </div>
+
+      <button type="button" class="btn-primary full-w" id="sidebarAddBtn">
+        <span>+</span> <span data-i18n="addHabit">Новая привычка</span>
+      </button>
+
+      <nav class="sidebar-nav" id="sidebarNav"></nav>
+
+      <div class="sidebar-progress glass-inner" id="sidebarProgress"></div>
+
+      <div class="sidebar-footer">
+        <a href="https://github.com/florichdev/habittrack" target="_blank" rel="noopener noreferrer" class="muted-link">
+          GitHub · florichdev/habittrack
+        </a>
+      </div>
+    </aside>
+
+    <!-- Main Scrollable Viewport -->
+    <main class="main-view" id="mainView"></main>
+
+    <!-- Floating Add FAB (mobile) -->
+    <button type="button" class="fab glass-accent" id="mobileFab" aria-label="Новая привычка">+</button>
+
+    <!-- Floating Liquid Glass Bottom Navigation (mobile < 900px) -->
+    <nav class="bottom-nav-wrap" id="mobileBottomNavWrap">
+      <div class="bottom-nav glass-surface" id="mobileBottomNav"></div>
+    </nav>
+  </div>
+
+  <!-- Modal Container (Habit Editor, Day Action Sheet, Habit Detail, Color Picker) -->
+  <div class="modal-backdrop" id="modalBackdrop" hidden>
+    <div class="modal-sheet glass-surface" id="modalSheet" role="dialog" aria-modal="true"></div>
+  </div>
+
+  <!-- Hidden file input for JSON Backup Restore -->
+  <input type="file" id="jsonImportInput" accept=".json,application/json,text/plain" hidden />
+
+  <!-- Toast Notification -->
+  <div class="toast glass-surface" id="toast" hidden></div>
+
+  <script src="app.js"></script>
+</body>
+</html>

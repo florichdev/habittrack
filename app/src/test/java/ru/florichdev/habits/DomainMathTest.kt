@@ -22,6 +22,9 @@ import ru.florichdev.habits.domain.model.HabitType
 import ru.florichdev.habits.domain.model.PausePeriod
 import ru.florichdev.habits.domain.model.ScheduleType
 import ru.florichdev.habits.domain.model.TimeOfDay
+import ru.florichdev.habits.ui.components.ReleaseBlock
+import ru.florichdev.habits.ui.components.formatCisReleaseDate
+import ru.florichdev.habits.ui.components.parseReleaseMarkdown
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -501,6 +504,21 @@ class DomainMathTest {
         assertFalse(VersionComparator.isNewer("v1.1.0", "1.1.0"))
         assertFalse(VersionComparator.isNewer("v1.0.9", "1.1.0"))
         assertTrue(VersionComparator.isNewer("v1.1.1-beta", "1.1.0"))
+    }
+
+    @Test
+    fun releaseNotesFormatter_formatsCisDateAndStripsMarkdownHashes() {
+        assertEquals("01.12.2026", formatCisReleaseDate("2026-12-01"))
+        assertEquals("05.03.2026", formatCisReleaseDate("2026-03-05T14:22:00Z"))
+
+        val md = "## HabitTrack v1.3.0\n### Что нового\n- Эффект стекла\n- Шрифт Montserrat\nОбычный текст"
+        val blocks = parseReleaseMarkdown(md)
+        assertEquals(5, blocks.size)
+        assertEquals(ReleaseBlock.Heading("HabitTrack v1.3.0", 2), blocks[0])
+        assertEquals(ReleaseBlock.Heading("Что нового", 3), blocks[1])
+        assertEquals(ReleaseBlock.Bullet("Эффект стекла"), blocks[2])
+        assertEquals(ReleaseBlock.Bullet("Шрифт Montserrat"), blocks[3])
+        assertEquals(ReleaseBlock.Paragraph("Обычный текст"), blocks[4])
     }
 }
 

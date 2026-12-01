@@ -6,6 +6,8 @@ plugins {
     id("com.google.devtools.ksp")
 }
 
+val isOfflineOnly = project.findProperty("offlineOnly")?.toString()?.toBoolean() == true
+
 android {
     namespace = "ru.florichdev.habits"
     compileSdk = 36
@@ -14,13 +16,22 @@ android {
         applicationId = "ru.florichdev.habits"
         minSdk = 26
         targetSdk = 36
-        versionCode = 4
-        versionName = "1.2.1"
+        versionCode = 5
+        versionName = "1.3.0"
 
         buildConfigField("String", "GITHUB_REPO", "\"florichdev/habittrack\"")
+        buildConfigField("boolean", "ENABLE_UPDATER", (!isOfflineOnly).toString())
 
         vectorDrawables {
             useSupportLibrary = true
+        }
+    }
+
+    if (isOfflineOnly) {
+        sourceSets {
+            getByName("main") {
+                manifest.srcFile("src/offline/AndroidManifest.xml")
+            }
         }
     }
 

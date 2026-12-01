@@ -5,6 +5,7 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
@@ -33,6 +34,7 @@ class SettingsStore(private val context: Context) {
         val DYNAMIC_COLOR = booleanPreferencesKey("dynamic_color")
         val ACCENT = stringPreferencesKey("accent_preset")
         val CUSTOM_ACCENT = longPreferencesKey("custom_accent_argb")
+        val GLASS_INTENSITY = floatPreferencesKey("glass_intensity")
         val UI_SCALE = stringPreferencesKey("ui_scale")
         val CORNER_STYLE = stringPreferencesKey("corner_style")
         val CARD_DENSITY = stringPreferencesKey("card_density")
@@ -56,6 +58,7 @@ class SettingsStore(private val context: Context) {
             dynamicColor = prefs[Keys.DYNAMIC_COLOR] ?: true,
             accentPreset = enumPref(prefs[Keys.ACCENT], AccentPreset.EMERALD),
             customAccentArgb = prefs[Keys.CUSTOM_ACCENT],
+            glassIntensity = (prefs[Keys.GLASS_INTENSITY] ?: 0.55f).coerceIn(0f, 1f),
             uiScale = enumPref(prefs[Keys.UI_SCALE], UiScale.NORMAL),
             cornerStyle = enumPref(prefs[Keys.CORNER_STYLE], CornerStyle.EXPRESSIVE),
             cardDensity = enumPref(prefs[Keys.CARD_DENSITY], CardDensity.COMFORTABLE),
@@ -94,6 +97,10 @@ class SettingsStore(private val context: Context) {
             if (argb == null) it.remove(Keys.CUSTOM_ACCENT)
             else it[Keys.CUSTOM_ACCENT] = argb
         }
+    }
+
+    suspend fun setGlassIntensity(intensity: Float) {
+        context.dataStore.edit { it[Keys.GLASS_INTENSITY] = intensity.coerceIn(0f, 1f) }
     }
 
     suspend fun setUiScale(scale: UiScale) {

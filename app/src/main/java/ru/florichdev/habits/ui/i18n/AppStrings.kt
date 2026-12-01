@@ -118,6 +118,12 @@ data class AppStrings(
     val customColorBtn: String,
     val colorPickerTitle: String,
     val hexCodeLabel: String,
+    val glassTitle: String,
+    val glassDesc: String,
+    val glassOff: String,
+    val glassLight: String,
+    val glassMedium: String,
+    val glassMax: String,
     val uiScaleTitle: String,
     val scaleCompact: String,
     val scaleNormal: String,
@@ -137,6 +143,11 @@ data class AppStrings(
     val iconSunset: String,
     val iconAmoled: String,
     val iconChangedToast: String,
+    val iconApplyTitle: String,
+    val iconApplyMessage: String,
+    val iconApplyConfirm: String,
+    val offlinePrivacyTitle: String,
+    val offlinePrivacyDesc: String,
     val calendarAndLangSection: String,
     val languageTitle: String,
     val langSystem: String,
@@ -287,6 +298,12 @@ val RuStrings = AppStrings(
     customColorBtn = "Свой цвет / HEX",
     colorPickerTitle = "Выбор цвета",
     hexCodeLabel = "HEX-код (RRGGBB)",
+    glassTitle = "Эффект стекла (Liquid Glass)",
+    glassDesc = "Регулируйте прозрачность карточек и панелей (0% — без эффекта).",
+    glassOff = "Выкл",
+    glassLight = "Лёгкое",
+    glassMedium = "Стекло",
+    glassMax = "Макс",
     uiScaleTitle = "Размер интерфейса и текста",
     scaleCompact = "Компакт",
     scaleNormal = "Обычный",
@@ -305,7 +322,12 @@ val RuStrings = AppStrings(
     iconQuad = "4 цвета",
     iconSunset = "Градиент",
     iconAmoled = "AMOLED",
-    iconChangedToast = "Иконка обновлена (лаунчер применит её через секунду)",
+    iconChangedToast = "Иконка применена",
+    iconApplyTitle = "Сменить иконку приложения?",
+    iconApplyMessage = "Приложение на мгновение закроется, чтобы система и рабочий стол сразу перерисовали новый ярлык.",
+    iconApplyConfirm = "Применить",
+    offlinePrivacyTitle = "100% офлайн и приватность",
+    offlinePrivacyDesc = "0 сетевых разрешений · без рекламы, трекеров и облачных серверов · все данные хранятся только на устройстве.",
     calendarAndLangSection = "Язык и календарь",
     languageTitle = "Язык приложения",
     langSystem = "Системный",
@@ -456,6 +478,12 @@ val EnStrings = AppStrings(
     customColorBtn = "Custom / HEX",
     colorPickerTitle = "Pick a color",
     hexCodeLabel = "HEX code (RRGGBB)",
+    glassTitle = "Liquid Glass effect",
+    glassDesc = "Adjust translucency of cards and bars (0% turns glass off).",
+    glassOff = "Off",
+    glassLight = "Soft",
+    glassMedium = "Glass",
+    glassMax = "Max",
     uiScaleTitle = "UI & text size",
     scaleCompact = "Compact",
     scaleNormal = "Normal",
@@ -474,7 +502,12 @@ val EnStrings = AppStrings(
     iconQuad = "4-Color",
     iconSunset = "Gradient",
     iconAmoled = "AMOLED",
-    iconChangedToast = "App icon updated (launcher will refresh shortly)",
+    iconChangedToast = "App icon applied",
+    iconApplyTitle = "Change app icon?",
+    iconApplyMessage = "The app will briefly refresh so your launcher updates the home-screen icon immediately.",
+    iconApplyConfirm = "Apply",
+    offlinePrivacyTitle = "100% Offline & Private",
+    offlinePrivacyDesc = "0 network permissions · zero ads, trackers or cloud · all data stays locally on your device.",
     calendarAndLangSection = "Language & Calendar",
     languageTitle = "Language",
     langSystem = "System",
@@ -568,8 +601,12 @@ fun AppStrings.densityLabel(d: CardDensity): String = when (d) {
 
 fun AppStrings.iconLabel(i: AppIconStyle): String = when (i) {
     AppIconStyle.EXPRESSIVE_2026 -> iconExpressive
+    AppIconStyle.LIQUID_GLASS -> "Glass"
+    AppIconStyle.METAL -> "Metal"
     AppIconStyle.GOOGLE_QUAD -> iconQuad
     AppIconStyle.SUNSET -> iconSunset
+    AppIconStyle.NEON_CYBER -> "Neon"
+    AppIconStyle.VELVET_GOLD -> "Gold"
     AppIconStyle.AMOLED -> iconAmoled
 }
 

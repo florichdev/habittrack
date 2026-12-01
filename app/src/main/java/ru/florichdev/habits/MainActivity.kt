@@ -18,9 +18,12 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -49,9 +52,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
@@ -61,7 +67,11 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import ru.florichdev.habits.data.update.GitHubReleaseInfo
 import ru.florichdev.habits.domain.logic.BackupSerializer
+import ru.florichdev.habits.domain.model.AppIconStyle
 import ru.florichdev.habits.domain.model.Habit
+import ru.florichdev.habits.ui.components.FormattedReleaseNotes
+import ru.florichdev.habits.ui.components.formatCisReleaseDate
+import ru.florichdev.habits.ui.components.liquidGlassSurface
 import ru.florichdev.habits.ui.i18n.LocalStrings
 import ru.florichdev.habits.ui.i18n.resolveStrings
 import ru.florichdev.habits.ui.screens.HabitDetailScreen
@@ -71,6 +81,8 @@ import ru.florichdev.habits.ui.screens.SettingsScreen
 import ru.florichdev.habits.ui.screens.StatsOverviewScreen
 import ru.florichdev.habits.ui.screens.VacationScreen
 import ru.florichdev.habits.ui.theme.HabitTrackTheme
+import ru.florichdev.habits.ui.theme.LiquidGlassBackdrop
+import ru.florichdev.habits.ui.theme.LocalUiTokens
 import ru.florichdev.habits.ui.util.AppIconManager
 import ru.florichdev.habits.ui.viewmodel.HabitsViewModel
 import java.io.ByteArrayOutputStream
@@ -120,6 +132,7 @@ private fun HabitTrackRoot(viewModel: HabitsViewModel) {
     val tabHistory = remember { mutableStateListOf<BottomTab>() }
     var overlay by remember { mutableStateOf<OverlayRoute>(OverlayRoute.None) }
     var releaseDialogInfo by remember { mutableStateOf<GitHubReleaseInfo?>(null) }
+    var pendingIconStyle by remember { mutableStateOf<AppIconStyle?>(null) }
 
     fun navigateTab(next: BottomTab) {
         if (next == currentTab) return
@@ -129,8 +142,6 @@ private fun HabitTrackRoot(viewModel: HabitsViewModel) {
         currentTab = next
     }
 
-    // Full multi-step Back gesture support (Samsung One UI / Android Predictive Back):
-    // Editor -> Detail (if opened from Detail) -> Current Tab -> Previous Tab -> Today -> Exit
     val canGoBack = overlay != OverlayRoute.None ||
         tabHistory.isNotEmpty() ||
         currentTab != BottomTab.TODAY ||
@@ -264,245 +275,328 @@ private fun HabitTrackRoot(viewModel: HabitsViewModel) {
 
     CompositionLocalProvider(LocalStrings provides strings) {
         HabitTrackTheme(settings = state.settings) {
-            Scaffold(
-                containerColor = MaterialTheme.colorScheme.background,
-                snackbarHost = { SnackbarHost(snackbarHostState) },
-                floatingActionButton = {
-                    if (overlay == OverlayRoute.None && currentTab == BottomTab.TODAY) {
-                        FloatingActionButton(
-                            onClick = { overlay = OverlayRoute.Editor(null, null) },
-                            shape = RoundedCornerShape(20.dp),
-                            containerColor = MaterialTheme.colorScheme.primaryContainer,
-                            contentColor = MaterialTheme.colorScheme.onPrimaryContainer
-                        ) {
-                            Icon(Icons.Rounded.Add, contentDescription = strings.addHabit)
+            val tokens = LocalUiTokens.current
+            Box(modifier = Modifier.fillMaxSize()) {
+                // Ambient Liquid Glass Aurora Background
+                LiquidGlassBackdrop()
+
+                Scaffold(
+                    containerColor = Color.Transparent,
+                    snackbarHost = { SnackbarHost(snackbarHostState) },
+                    floatingActionButton = {
+                        if (overlay == OverlayRoute.None && currentTab == BottomTab.TODAY) {
+                            FloatingActionButton(
+                                onClick = { overlay = OverlayRoute.Editor(null, null) },
+                                shape = RoundedCornerShape(20.dp),
+                                containerColor = MaterialTheme.colorScheme.primaryContainer,
+                                contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+                            ) {
+                                Icon(Icons.Rounded.Add, contentDescription = strings.addHabit)
+                            }
                         }
-                    }
-                },
-                bottomBar = {
-                    if (overlay == OverlayRoute.None) {
-                        NavigationBar(
-                            containerColor = MaterialTheme.colorScheme.surfaceContainer,
-                            tonalElevation = 0.dp
-                        ) {
-                            NavigationBarItem(
-                                selected = currentTab == BottomTab.TODAY,
-                                onClick = { navigateTab(BottomTab.TODAY) },
-                                icon = { Icon(Icons.Rounded.CheckCircle, contentDescription = null) },
-                                label = { Text(strings.tabToday, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) }
-                            )
-                            NavigationBarItem(
-                                selected = currentTab == BottomTab.STATS,
-                                onClick = { navigateTab(BottomTab.STATS) },
-                                icon = { Icon(Icons.Rounded.Info, contentDescription = null) },
-                                label = { Text(strings.tabStats, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) }
-                            )
-                            NavigationBarItem(
-                                selected = currentTab == BottomTab.VACATION,
-                                onClick = { navigateTab(BottomTab.VACATION) },
-                                icon = { Icon(Icons.Rounded.DateRange, contentDescription = null) },
-                                label = { Text(strings.tabVacation, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) }
-                            )
-                            NavigationBarItem(
-                                selected = currentTab == BottomTab.SETTINGS,
-                                onClick = { navigateTab(BottomTab.SETTINGS) },
-                                icon = { Icon(Icons.Rounded.Settings, contentDescription = null) },
-                                label = { Text(strings.tabSettings, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) }
-                            )
-                        }
-                    }
-                }
-            ) { innerPadding ->
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(innerPadding)
-                ) {
-                    when (val r = overlay) {
-                        is OverlayRoute.Editor -> {
-                            val closeEditor: () -> Unit = {
-                                overlay = if (r.returnToDetailId != null) {
-                                    OverlayRoute.Detail(r.returnToDetailId)
-                                } else {
-                                    OverlayRoute.None
+                    },
+                    bottomBar = {
+                        if (overlay == OverlayRoute.None) {
+                            val isGlass = tokens.glassIntensity > 0.01f
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .navigationBarsPadding()
+                                    .padding(
+                                        horizontal = if (isGlass) 14.dp else 0.dp,
+                                        vertical = if (isGlass) 8.dp else 0.dp
+                                    )
+                            ) {
+                                NavigationBar(
+                                    containerColor = if (isGlass) Color.Transparent else MaterialTheme.colorScheme.surfaceContainer,
+                                    tonalElevation = 0.dp,
+                                    modifier = if (isGlass) {
+                                        Modifier.liquidGlassSurface(
+                                            shape = RoundedCornerShape(28.dp),
+                                            baseColor = MaterialTheme.colorScheme.surfaceContainer
+                                        )
+                                    } else {
+                                        Modifier
+                                    }
+                                ) {
+                                    NavigationBarItem(
+                                        selected = currentTab == BottomTab.TODAY,
+                                        onClick = { navigateTab(BottomTab.TODAY) },
+                                        icon = { Icon(Icons.Rounded.CheckCircle, contentDescription = null) },
+                                        label = { Text(strings.tabToday, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) }
+                                    )
+                                    NavigationBarItem(
+                                        selected = currentTab == BottomTab.STATS,
+                                        onClick = { navigateTab(BottomTab.STATS) },
+                                        icon = { Icon(Icons.Rounded.Info, contentDescription = null) },
+                                        label = { Text(strings.tabStats, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) }
+                                    )
+                                    NavigationBarItem(
+                                        selected = currentTab == BottomTab.VACATION,
+                                        onClick = { navigateTab(BottomTab.VACATION) },
+                                        icon = { Icon(Icons.Rounded.DateRange, contentDescription = null) },
+                                        label = { Text(strings.tabVacation, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) }
+                                    )
+                                    NavigationBarItem(
+                                        selected = currentTab == BottomTab.SETTINGS,
+                                        onClick = { navigateTab(BottomTab.SETTINGS) },
+                                        icon = { Icon(Icons.Rounded.Settings, contentDescription = null) },
+                                        label = { Text(strings.tabSettings, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) }
+                                    )
                                 }
                             }
-                            HabitEditorScreen(
-                                initialHabit = r.habit,
-                                today = state.today,
-                                onRequestNotificationPermission = requestNotifIfNeeded,
-                                onBack = closeEditor,
-                                onSave = { h ->
-                                    viewModel.saveHabit(h)
-                                    closeEditor()
-                                }
-                            )
                         }
-
-                        is OverlayRoute.Detail -> {
-                            val item = state.activeHabits.firstOrNull { it.habit.id == r.habitId }
-                            if (item == null) {
-                                overlay = OverlayRoute.None
-                            } else {
-                                HabitDetailScreen(
-                                    item = item,
+                    }
+                ) { innerPadding ->
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(innerPadding)
+                    ) {
+                        when (val r = overlay) {
+                            is OverlayRoute.Editor -> {
+                                val closeEditor: () -> Unit = {
+                                    overlay = if (r.returnToDetailId != null) {
+                                        OverlayRoute.Detail(r.returnToDetailId)
+                                    } else {
+                                        OverlayRoute.None
+                                    }
+                                }
+                                HabitEditorScreen(
+                                    initialHabit = r.habit,
                                     today = state.today,
-                                    pauses = state.pauses,
-                                    skipReasons = state.skipReasons,
-                                    language = state.settings.language,
-                                    onBack = { overlay = OverlayRoute.None },
-                                    onEdit = { overlay = OverlayRoute.Editor(item.habit, returnToDetailId = item.habit.id) },
-                                    onArchive = {
-                                        viewModel.setArchived(item.habit.id, true)
-                                        overlay = OverlayRoute.None
-                                    },
-                                    onDelete = {
-                                        viewModel.deleteHabit(item.habit.id)
-                                        overlay = OverlayRoute.None
-                                    },
-                                    onSetDayStatus = { ep, st, cv, sr, nt ->
-                                        viewModel.setDayStatus(item.habit.id, ep, st, cv, sr, nt)
-                                    },
-                                    onAddSkipReason = viewModel::addSkipReason
-                                )
-                            }
-                        }
-
-                        OverlayRoute.None -> {
-                            when (currentTab) {
-                                BottomTab.TODAY -> HomeScreen(
-                                    state = state,
-                                    updateState = updateState,
-                                    onQuickTapDay = viewModel::quickTapDay,
-                                    onSetDayStatus = viewModel::setDayStatus,
-                                    onAddSkipReason = viewModel::addSkipReason,
-                                    onSelectCategory = viewModel::selectCategory,
-                                    onToggleViewMode = viewModel::toggleViewMode,
-                                    onPreviousWeek = viewModel::previousWeek,
-                                    onNextWeek = viewModel::nextWeek,
-                                    onResetWeek = viewModel::resetToCurrentWeek,
-                                    onOpenDetail = { id -> overlay = OverlayRoute.Detail(id) },
-                                    onCreateHabit = { overlay = OverlayRoute.Editor(null, null) },
-                                    onCreateTemplate = viewModel::createStarterTemplate,
-                                    onAcceptProgression = viewModel::acceptProgression,
-                                    onDismissProgression = viewModel::dismissProgression,
-                                    onMoveHabit = viewModel::moveHabit,
-                                    onOpenReleaseDialog = { rel -> releaseDialogInfo = rel }
-                                )
-
-                                BottomTab.STATS -> StatsOverviewScreen(
-                                    state = state,
-                                    onOpenHabitDetail = { id -> overlay = OverlayRoute.Detail(id) }
-                                )
-
-                                BottomTab.VACATION -> VacationScreen(
-                                    state = state,
-                                    onAddPause = viewModel::addPause,
-                                    onDeletePause = viewModel::deletePause
-                                )
-
-                                BottomTab.SETTINGS -> SettingsScreen(
-                                    state = state,
-                                    updateState = updateState,
-                                    onSetTheme = viewModel::setThemeMode,
-                                    onSetAmoled = viewModel::setAmoledBlack,
-                                    onSetDynamicColor = viewModel::setDynamicColor,
-                                    onSetAccentPreset = viewModel::setAccentPreset,
-                                    onSetCustomAccent = viewModel::setCustomAccent,
-                                    onSetUiScale = viewModel::setUiScale,
-                                    onSetCornerStyle = viewModel::setCornerStyle,
-                                    onSetCardDensity = viewModel::setCardDensity,
-                                    onSetAppIcon = { iconStyle ->
-                                        viewModel.setAppIconStyle(iconStyle)
-                                        AppIconManager.applyIcon(context, iconStyle)
-                                        scope.launch {
-                                            snackbarHostState.showSnackbar(strings.iconChangedToast)
-                                        }
-                                    },
-                                    onSetLanguage = viewModel::setLanguage,
-                                    onSetCutoffHour = viewModel::setDayCutoff,
-                                    onSetAutoCheckUpdates = viewModel::setAutoCheckUpdates,
-                                    onCheckUpdatesNow = { viewModel.checkForUpdates(silent = false) },
-                                    onOpenReleaseDialog = { rel -> releaseDialogInfo = rel },
-                                    onOpenUrl = openUrl,
-                                    onRestoreArchived = { id -> viewModel.setArchived(id, false) },
-                                    onDeleteArchived = viewModel::deleteHabit,
-                                    onExportJson = {
-                                        exportJsonLauncher.launch("habittrack_backup_${LocalDate.now()}.json")
-                                    },
-                                    onImportJson = {
-                                        importJsonLauncher.launch(arrayOf("application/json", "text/plain", "*/*"))
-                                    },
-                                    onExportCsv = {
-                                        exportCsvLauncher.launch("habittrack_history_${LocalDate.now()}.csv")
+                                    onRequestNotificationPermission = requestNotifIfNeeded,
+                                    onBack = closeEditor,
+                                    onSave = { h ->
+                                        viewModel.saveHabit(h)
+                                        closeEditor()
                                     }
                                 )
                             }
+
+                            is OverlayRoute.Detail -> {
+                                val item = state.activeHabits.firstOrNull { it.habit.id == r.habitId }
+                                if (item == null) {
+                                    overlay = OverlayRoute.None
+                                } else {
+                                    HabitDetailScreen(
+                                        item = item,
+                                        today = state.today,
+                                        pauses = state.pauses,
+                                        skipReasons = state.skipReasons,
+                                        language = state.settings.language,
+                                        onBack = { overlay = OverlayRoute.None },
+                                        onEdit = { overlay = OverlayRoute.Editor(item.habit, returnToDetailId = item.habit.id) },
+                                        onArchive = {
+                                            viewModel.setArchived(item.habit.id, true)
+                                            overlay = OverlayRoute.None
+                                        },
+                                        onDelete = {
+                                            viewModel.deleteHabit(item.habit.id)
+                                            overlay = OverlayRoute.None
+                                        },
+                                        onSetDayStatus = { ep, st, cv, sr, nt ->
+                                            viewModel.setDayStatus(item.habit.id, ep, st, cv, sr, nt)
+                                        },
+                                        onAddSkipReason = viewModel::addSkipReason
+                                    )
+                                }
+                            }
+
+                            OverlayRoute.None -> {
+                                when (currentTab) {
+                                    BottomTab.TODAY -> HomeScreen(
+                                        state = state,
+                                        updateState = updateState,
+                                        onQuickTapDay = viewModel::quickTapDay,
+                                        onSetDayStatus = viewModel::setDayStatus,
+                                        onAddSkipReason = viewModel::addSkipReason,
+                                        onSelectCategory = viewModel::selectCategory,
+                                        onToggleViewMode = viewModel::toggleViewMode,
+                                        onPreviousWeek = viewModel::previousWeek,
+                                        onNextWeek = viewModel::nextWeek,
+                                        onResetWeek = viewModel::resetToCurrentWeek,
+                                        onOpenDetail = { id -> overlay = OverlayRoute.Detail(id) },
+                                        onCreateHabit = { overlay = OverlayRoute.Editor(null, null) },
+                                        onCreateTemplate = viewModel::createStarterTemplate,
+                                        onAcceptProgression = viewModel::acceptProgression,
+                                        onDismissProgression = viewModel::dismissProgression,
+                                        onMoveHabit = viewModel::moveHabit,
+                                        onOpenReleaseDialog = { rel -> releaseDialogInfo = rel }
+                                    )
+
+                                    BottomTab.STATS -> StatsOverviewScreen(
+                                        state = state,
+                                        onOpenHabitDetail = { id -> overlay = OverlayRoute.Detail(id) }
+                                    )
+
+                                    BottomTab.VACATION -> VacationScreen(
+                                        state = state,
+                                        onAddPause = viewModel::addPause,
+                                        onDeletePause = viewModel::deletePause
+                                    )
+
+                                    BottomTab.SETTINGS -> SettingsScreen(
+                                        state = state,
+                                        updateState = updateState,
+                                        onSetTheme = viewModel::setThemeMode,
+                                        onSetAmoled = viewModel::setAmoledBlack,
+                                        onSetDynamicColor = viewModel::setDynamicColor,
+                                        onSetAccentPreset = viewModel::setAccentPreset,
+                                        onSetCustomAccent = viewModel::setCustomAccent,
+                                        onSetGlassIntensity = viewModel::setGlassIntensity,
+                                        onSetUiScale = viewModel::setUiScale,
+                                        onSetCornerStyle = viewModel::setCornerStyle,
+                                        onSetCardDensity = viewModel::setCardDensity,
+                                        onRequestAppIconChange = { iconStyle -> pendingIconStyle = iconStyle },
+                                        onSetLanguage = viewModel::setLanguage,
+                                        onSetCutoffHour = viewModel::setDayCutoff,
+                                        onSetAutoCheckUpdates = viewModel::setAutoCheckUpdates,
+                                        onCheckUpdatesNow = { viewModel.checkForUpdates(silent = false) },
+                                        onOpenReleaseDialog = { rel -> releaseDialogInfo = rel },
+                                        onOpenUrl = openUrl,
+                                        onRestoreArchived = { id -> viewModel.setArchived(id, false) },
+                                        onDeleteArchived = viewModel::deleteHabit,
+                                        onExportJson = {
+                                            exportJsonLauncher.launch("habittrack_backup_${LocalDate.now()}.json")
+                                        },
+                                        onImportJson = {
+                                            importJsonLauncher.launch(arrayOf("application/json", "text/plain", "*/*"))
+                                        },
+                                        onExportCsv = {
+                                            exportCsvLauncher.launch("habittrack_history_${LocalDate.now()}.csv")
+                                        }
+                                    )
+                                }
+                            }
                         }
                     }
                 }
-            }
 
-            releaseDialogInfo?.let { rel ->
-                AlertDialog(
-                    onDismissRequest = { releaseDialogInfo = null },
-                    shape = RoundedCornerShape(28.dp),
-                    title = {
-                        Text(
-                            text = "${strings.updateAvailableTitle}: ${rel.tagName}",
-                            style = MaterialTheme.typography.titleLarge
-                        )
-                    },
-                    text = {
-                        Column(
-                            modifier = Modifier.verticalScroll(rememberScrollState()),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            val sizeSuffix = rel.apkSizeBytes?.let { b ->
-                                val mb = String.format(Locale.US, "%.1f MB", b / (1024.0 * 1024.0))
-                                " · $mb"
-                            } ?: ""
+                // Update Available Modal: formatted release notes (no raw ###), CIS dd.MM.yyyy date, centered buttons!
+                releaseDialogInfo?.let { rel ->
+                    AlertDialog(
+                        onDismissRequest = { releaseDialogInfo = null },
+                        shape = RoundedCornerShape(28.dp),
+                        title = {
                             Text(
-                                text = "${rel.title}${if (rel.publishedAt.isNotBlank()) " (${rel.publishedAt})" else ""}$sizeSuffix",
-                                style = MaterialTheme.typography.labelLarge,
-                                color = MaterialTheme.colorScheme.primary
+                                text = "${strings.updateAvailableTitle}: ${rel.tagName}",
+                                style = MaterialTheme.typography.titleLarge,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier.fillMaxWidth()
                             )
-                            if (rel.changelog.isNotBlank()) {
-                                Spacer(Modifier.height(2.dp))
+                        },
+                        text = {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .verticalScroll(rememberScrollState()),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                val cisDate = rel.publishedAt.takeIf { it.isNotBlank() }?.let { formatCisReleaseDate(it) }
+                                val sizeSuffix = rel.apkSizeBytes?.let { b ->
+                                    val mb = String.format(Locale.US, "%.1f МБ", b / (1024.0 * 1024.0))
+                                    " · $mb"
+                                } ?: ""
+                                val metaLine = buildString {
+                                    append(rel.title)
+                                    if (!cisDate.isNullOrBlank()) append(" · $cisDate")
+                                    append(sizeSuffix)
+                                }
                                 Text(
-                                    text = strings.updateChangelogLabel,
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    text = metaLine,
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    textAlign = TextAlign.Center,
+                                    modifier = Modifier.fillMaxWidth()
                                 )
-                                Text(
-                                    text = rel.changelog,
-                                    style = MaterialTheme.typography.bodySmall
-                                )
+                                if (rel.changelog.isNotBlank()) {
+                                    Spacer(Modifier.height(4.dp))
+                                    FormattedReleaseNotes(markdown = rel.changelog)
+                                }
+                                Spacer(Modifier.height(10.dp))
+                                Column(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Button(
+                                        onClick = {
+                                            openUrl(rel.apkDownloadUrl ?: rel.releasePageUrl)
+                                            releaseDialogInfo = null
+                                        },
+                                        shape = CircleShape,
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        Text(
+                                            text = if (rel.apkDownloadUrl != null) strings.updateDownloadApk else strings.updateOpenGithub,
+                                            fontWeight = FontWeight.Bold,
+                                            textAlign = TextAlign.Center
+                                        )
+                                    }
+                                    TextButton(
+                                        onClick = {
+                                            openUrl(rel.releasePageUrl)
+                                            releaseDialogInfo = null
+                                        },
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        Text(
+                                            text = strings.updateOpenGithub,
+                                            textAlign = TextAlign.Center,
+                                            fontWeight = FontWeight.SemiBold
+                                        )
+                                    }
+                                }
+                            }
+                        },
+                        confirmButton = {}
+                    )
+                }
+
+                // Samsung One UI / Android Launcher Icon Switch Confirmation Dialog
+                pendingIconStyle?.let { targetIcon ->
+                    AlertDialog(
+                        onDismissRequest = { pendingIconStyle = null },
+                        shape = RoundedCornerShape(28.dp),
+                        title = {
+                            Text(
+                                text = strings.iconApplyTitle,
+                                style = MaterialTheme.typography.titleLarge,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        },
+                        text = {
+                            Text(
+                                text = strings.iconApplyMessage,
+                                style = MaterialTheme.typography.bodyMedium,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        },
+                        confirmButton = {
+                            Button(
+                                shape = CircleShape,
+                                onClick = {
+                                    pendingIconStyle = null
+                                    scope.launch {
+                                        // Wait for DataStore write BEFORE PackageManager refreshes launcher component
+                                        viewModel.setAppIconStyleImmediate(targetIcon)
+                                        AppIconManager.applyIcon(context, targetIcon)
+                                    }
+                                }
+                            ) {
+                                Text(strings.iconApplyConfirm, fontWeight = FontWeight.Bold)
+                            }
+                        },
+                        dismissButton = {
+                            TextButton(onClick = { pendingIconStyle = null }) {
+                                Text(strings.cancel)
                             }
                         }
-                    },
-                    confirmButton = {
-                        Button(
-                            onClick = {
-                                openUrl(rel.apkDownloadUrl ?: rel.releasePageUrl)
-                                releaseDialogInfo = null
-                            }
-                        ) {
-                            Text(
-                                text = if (rel.apkDownloadUrl != null) strings.updateDownloadApk else strings.updateOpenGithub,
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
-                    },
-                    dismissButton = {
-                        TextButton(onClick = {
-                            openUrl(rel.releasePageUrl)
-                            releaseDialogInfo = null
-                        }) {
-                            Text(strings.updateOpenGithub)
-                        }
-                    }
-                )
+                    )
+                }
             }
         }
     }
