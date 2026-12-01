@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- Main manifest: 0 сетевых разрешений (INTERNET добавляется только в flavor github) -->
+    <!-- INTERNET используется исключительно для проверки новых релизов на GitHub -->
+    <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
@@ -13,7 +14,7 @@
         android:roundIcon="@mipmap/ic_launcher_round"
         android:label="@string/app_name"
         android:supportsRtl="true"
-        android:theme="@style/Theme.HabitFlow">
+        android:theme="@style/Theme.HabitTrack">
 
         <activity
             android:name=".MainActivity"
@@ -21,7 +22,7 @@
             android:configChanges="locale|layoutDirection|uiMode|screenSize|smallestScreenSize|screenLayout|orientation"
             android:windowSoftInputMode="adjustResize" />
 
-        <!-- 4 сменные иконки приложения (в стиле Google 2026–2027 / TikTokYou) -->
+        <!-- 4 сменные иконки приложения -->
         <activity-alias
             android:name=".LauncherExpressive"
             android:enabled="true"
@@ -99,7 +100,7 @@
             </intent-filter>
         </receiver>
 
-        <!-- Нативный Material You виджет рабочего стола (100% совместимость со всеми лаунчерами) -->
+        <!-- Нативный виджет рабочего стола -->
         <receiver
             android:name=".widget.HabitWidgetReceiver"
             android:exported="true"

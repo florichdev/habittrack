@@ -5,7 +5,7 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- Expressive rotated super-squircle in TikTokYou Sunset Gradient -->
+    <!-- Rounded super-squircle in Sunset Gradient -->
     <path
         android:pathData="M34,26 L74,26 Q82,26 82,34 L82,74 Q82,82 74,82 L34,82 Q26,82 26,74 L26,34 Q26,26 34,26 Z">
         <aapt:attr name="android:fillColor">

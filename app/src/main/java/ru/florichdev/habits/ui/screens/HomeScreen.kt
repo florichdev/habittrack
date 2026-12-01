@@ -149,54 +149,39 @@ fun HomeScreen(
                 contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 96.dp),
                 verticalArrangement = Arrangement.spacedBy(tokens.itemGap)
             ) {
-                // Expressive Hero Summary Card (TikTokYou / Material 3 Expressive)
+                // Hero Summary Card
                 item(key = "hero") {
                     ExpressiveCard(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = strings.appTitle,
-                                    style = MaterialTheme.typography.headlineSmall,
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
-                                Spacer(Modifier.height(2.dp))
-                                Text(
-                                    text = "$heroDateStr · $sysDateStr",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
+                        Text(
+                            text = strings.appTitle,
+                            style = MaterialTheme.typography.headlineSmall,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            textAlign = TextAlign.Center
+                        )
+                        Spacer(Modifier.height(2.dp))
+                        Text(
+                            text = "$heroDateStr · $sysDateStr",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center
+                        )
 
-                            Row(
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                if (state.activeHabits.size > 1) {
-                                    FilterChip(
-                                        selected = reorderMode,
-                                        onClick = { reorderMode = !reorderMode },
-                                        label = {
-                                            Text(
-                                                if (reorderMode) strings.reorderDone else strings.reorderMode,
-                                                fontSize = 12.sp,
-                                                maxLines = 1,
-                                                softWrap = false
-                                            )
-                                        }
-                                    )
-                                }
+                        Spacer(Modifier.height(10.dp))
+
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            if (state.activeHabits.size > 1) {
                                 FilterChip(
-                                    selected = state.settings.homeViewMode == HomeViewMode.YEAR_HEATMAP,
-                                    onClick = onToggleViewMode,
+                                    selected = reorderMode,
+                                    onClick = { reorderMode = !reorderMode },
                                     label = {
                                         Text(
-                                            if (state.settings.homeViewMode == HomeViewMode.WEEK) strings.viewYear else strings.viewWeek,
+                                            if (reorderMode) strings.reorderDone else strings.reorderMode,
                                             fontSize = 12.sp,
                                             maxLines = 1,
                                             softWrap = false
@@ -204,9 +189,21 @@ fun HomeScreen(
                                     }
                                 )
                             }
+                            FilterChip(
+                                selected = state.settings.homeViewMode == HomeViewMode.YEAR_HEATMAP,
+                                onClick = onToggleViewMode,
+                                label = {
+                                    Text(
+                                        if (state.settings.homeViewMode == HomeViewMode.WEEK) strings.viewYear else strings.viewWeek,
+                                        fontSize = 12.sp,
+                                        maxLines = 1,
+                                        softWrap = false
+                                    )
+                                }
+                            )
                         }
 
-                        Spacer(Modifier.height(14.dp))
+                        Spacer(Modifier.height(12.dp))
 
                         val totalToday = state.globalStats.scheduledToday.coerceAtLeast(1)
                         val progress = (state.globalStats.doneToday.toFloat() / totalToday.toFloat()).coerceIn(0f, 1f)

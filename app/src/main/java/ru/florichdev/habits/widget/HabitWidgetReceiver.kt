@@ -24,8 +24,8 @@ import ru.florichdev.habits.ui.components.formatNumClean
 import java.util.Locale
 
 /**
- * Rock-solid native AppWidgetProvider using Material You adaptive RemoteViews.
- * Avoids WorkManager/Glance launcher incompatibilities while delivering instant 1-tap check-offs.
+ * Native AppWidgetProvider using adaptive dynamic RemoteViews.
+ * Delivers instant 1-tap check-offs across all Android launchers.
  */
 class HabitWidgetReceiver : AppWidgetProvider() {
 

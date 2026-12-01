@@ -23,15 +23,13 @@ data class GitHubReleaseInfo(
 sealed interface UpdateCheckResult {
     data object Idle : UpdateCheckResult
     data object Checking : UpdateCheckResult
-    data object DisabledForStore : UpdateCheckResult
     data class UpToDate(val currentVersion: String) : UpdateCheckResult
     data class UpdateAvailable(val release: GitHubReleaseInfo) : UpdateCheckResult
     data class Error(val message: String) : UpdateCheckResult
 }
 
 /**
- * Lightweight zero-dependency GitHub Releases update checker (inspired by tg-ws-proxy-android).
- * Completely disabled at compile-time in the `rustore` flavor (0 network permissions).
+ * Lightweight zero-dependency GitHub Releases update checker.
  */
 object GitHubUpdateChecker {
 
@@ -39,10 +37,6 @@ object GitHubUpdateChecker {
         repo: String = BuildConfig.GITHUB_REPO,
         currentVersion: String = BuildConfig.VERSION_NAME
     ): UpdateCheckResult {
-        if (!BuildConfig.ENABLE_GITHUB_UPDATES) {
-            return UpdateCheckResult.DisabledForStore
-        }
-
         return withContext(Dispatchers.IO) {
             runCatching {
                 val apiUrl = "https://api.github.com/repos/$repo/releases/latest"
@@ -56,7 +50,6 @@ object GitHubUpdateChecker {
                 try {
                     val code = conn.responseCode
                     if (code == HttpURLConnection.HTTP_NOT_FOUND) {
-                        // Repo has no published releases yet -> treat gracefully as up-to-date
                         return@runCatching UpdateCheckResult.UpToDate(currentVersion)
                     }
                     require(code in 200..299) { "HTTP $code" }
@@ -82,11 +75,9 @@ object GitHubUpdateChecker {
                             val asset = assets.getJSONObject(i)
                             val name = asset.optString("name", "")
                             if (name.endsWith(".apk", ignoreCase = true)) {
-                                // Prefer github flavor APK if multiple assets exist
-                                if (apkUrl == null || name.contains("github", ignoreCase = true)) {
-                                    apkUrl = asset.optString("browser_download_url", "").ifBlank { null }
-                                    apkSize = asset.optLong("size", 0L).takeIf { it > 0L }
-                                }
+                                apkUrl = asset.optString("browser_download_url", "").ifBlank { null }
+                                apkSize = asset.optLong("size", 0L).takeIf { it > 0L }
+                                break
                             }
                         }
                     }
@@ -113,4 +104,3 @@ object GitHubUpdateChecker {
         }
     }
 }
-

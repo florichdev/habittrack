@@ -14,6 +14,6 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "HabitFlow"
+rootProject.name = "HabitTrack"
 include(":app")
 

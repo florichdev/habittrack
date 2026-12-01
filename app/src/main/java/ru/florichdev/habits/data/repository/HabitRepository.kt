@@ -155,7 +155,13 @@ class HabitRepository(
             DayStatus.FROZEN, DayStatus.MISSED, DayStatus.NONE -> existing?.value ?: 0.0
         }
 
-        val resolvedStatus = if (customValue != null && habit.type == HabitType.NUMERIC && status != DayStatus.FROZEN) {
+        val resolvedStatus = if (
+            customValue != null &&
+            habit.type == HabitType.NUMERIC &&
+            status != DayStatus.FROZEN &&
+            status != DayStatus.NONE &&
+            status != DayStatus.MISSED
+        ) {
             ScheduleEvaluator.evaluateNumericStatus(
                 habit.goalType,
                 customValue,

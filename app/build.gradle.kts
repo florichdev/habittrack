@@ -14,27 +14,13 @@ android {
         applicationId = "ru.florichdev.habits"
         minSdk = 26
         targetSdk = 36
-        versionCode = 3
-        versionName = "1.2.0"
+        versionCode = 4
+        versionName = "1.2.1"
+
+        buildConfigField("String", "GITHUB_REPO", "\"florichdev/habittrack\"")
 
         vectorDrawables {
             useSupportLibrary = true
-        }
-    }
-
-    flavorDimensions += "distribution"
-    productFlavors {
-        create("rustore") {
-            dimension = "distribution"
-            buildConfigField("boolean", "ENABLE_GITHUB_UPDATES", "false")
-            buildConfigField("String", "DISTRIBUTION_CHANNEL", "\"rustore\"")
-            buildConfigField("String", "GITHUB_REPO", "\"florichdev/habittrack\"")
-        }
-        create("github") {
-            dimension = "distribution"
-            buildConfigField("boolean", "ENABLE_GITHUB_UPDATES", "true")
-            buildConfigField("String", "DISTRIBUTION_CHANNEL", "\"github\"")
-            buildConfigField("String", "GITHUB_REPO", "\"florichdev/habittrack\"")
         }
     }
 

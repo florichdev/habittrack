@@ -11,7 +11,6 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import ru.florichdev.habits.BuildConfig
 import ru.florichdev.habits.data.prefs.SettingsStore
 import ru.florichdev.habits.data.repository.HabitRepository
 import ru.florichdev.habits.data.update.GitHubUpdateChecker
@@ -97,18 +96,14 @@ class HabitsViewModel(
     private val weekOffsetFlow = MutableStateFlow(0)
     private val refreshTickFlow = MutableStateFlow(0)
 
-    private val _updateState = MutableStateFlow<UpdateCheckResult>(
-        if (BuildConfig.ENABLE_GITHUB_UPDATES) UpdateCheckResult.Idle else UpdateCheckResult.DisabledForStore
-    )
+    private val _updateState = MutableStateFlow<UpdateCheckResult>(UpdateCheckResult.Idle)
     val updateState: StateFlow<UpdateCheckResult> = _updateState.asStateFlow()
 
     init {
-        if (BuildConfig.ENABLE_GITHUB_UPDATES) {
-            viewModelScope.launch {
-                val s = settingsStore.settingsFlow.first()
-                if (s.autoCheckUpdates) {
-                    checkForUpdates(silent = true)
-                }
+        viewModelScope.launch {
+            val s = settingsStore.settingsFlow.first()
+            if (s.autoCheckUpdates) {
+                checkForUpdates(silent = true)
             }
         }
     }
@@ -269,7 +264,6 @@ class HabitsViewModel(
     fun setAutoCheckUpdates(enabled: Boolean) = viewModelScope.launch { settingsStore.setAutoCheckUpdates(enabled) }
 
     fun checkForUpdates(silent: Boolean = false) = viewModelScope.launch {
-        if (!BuildConfig.ENABLE_GITHUB_UPDATES) return@launch
         if (!silent) _updateState.value = UpdateCheckResult.Checking
         val result = GitHubUpdateChecker.checkLatestRelease()
         if (silent && result !is UpdateCheckResult.UpdateAvailable) {

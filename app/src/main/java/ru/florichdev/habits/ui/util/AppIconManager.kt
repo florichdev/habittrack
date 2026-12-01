@@ -6,7 +6,7 @@ import android.content.pm.PackageManager
 import ru.florichdev.habits.domain.model.AppIconStyle
 
 /**
- * Switches launcher icon seamlessly via Android activity-alias components (TikTokYou style).
+ * Switches launcher icon seamlessly via Android activity-alias components.
  * Enables target alias BEFORE disabling previous ones so launcher never loses the app entry.
  */
 object AppIconManager {

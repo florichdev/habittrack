@@ -14,7 +14,7 @@ object ReminderScheduler {
     const val EXTRA_EPOCH_DAY = "extra_epoch_day"
     const val EXTRA_ACTION_STATUS = "extra_action_status"
 
-    fun schedule(context: Context, habit: Habit) {
+    fun schedule(context: Context, habit: Habit, forceNextDay: Boolean = false) {
         val hour = habit.reminderHour ?: return
         val minute = habit.reminderMinute ?: return
         if (habit.archived) {
@@ -28,7 +28,8 @@ object ReminderScheduler {
             set(Calendar.MINUTE, minute.coerceIn(0, 59))
             set(Calendar.SECOND, 0)
             set(Calendar.MILLISECOND, 0)
-            if (timeInMillis <= now.timeInMillis + 5_000L) {
+            // 60-second safety buffer prevents duplicate alerts if Doze delivers an alarm slightly early
+            if (forceNextDay || timeInMillis <= now.timeInMillis + 60_000L) {
                 add(Calendar.DAY_OF_YEAR, 1)
             }
         }
@@ -60,4 +61,3 @@ object ReminderScheduler {
         )
     }
 }
-

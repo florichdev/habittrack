@@ -18,7 +18,9 @@ import ru.florichdev.habits.MainActivity
 import ru.florichdev.habits.R
 import ru.florichdev.habits.domain.logic.LogicalClock
 import ru.florichdev.habits.domain.logic.ScheduleEvaluator
+import ru.florichdev.habits.domain.model.AppLanguage
 import ru.florichdev.habits.domain.model.DayStatus
+import java.util.Locale
 
 class ReminderReceiver : BroadcastReceiver() {
 
@@ -34,14 +36,13 @@ class ReminderReceiver : BroadcastReceiver() {
                 val settings = app.container.settingsStore.getCurrent()
                 val habit = repo.getHabitById(habitId) ?: return@launch
 
-                // Always reschedule next day if habit is still active
+                // Reschedule strictly for tomorrow so Doze early delivery never causes double alerts
                 if (!habit.archived && habit.reminderHour != null && habit.reminderMinute != null) {
-                    ReminderScheduler.schedule(context, habit)
+                    ReminderScheduler.schedule(context, habit, forceNextDay = true)
                 } else {
                     return@launch
                 }
 
-                // Check notification permission on Android 13+
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
                     ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS)
                     != PackageManager.PERMISSION_GRANTED
@@ -55,7 +56,6 @@ class ReminderReceiver : BroadcastReceiver() {
                 val todayEntry = repo.getEntriesForDay(todayEpoch).firstOrNull { it.habitId == habitId }
                 val currentStatus = ScheduleEvaluator.resolveDayStatus(habit, todayEpoch, todayEntry, pauses)
 
-                // Skip notification if already completed, frozen/vacation, or not scheduled today
                 if (currentStatus == DayStatus.DONE ||
                     currentStatus == DayStatus.MIN_DONE ||
                     currentStatus == DayStatus.FROZEN ||
@@ -63,6 +63,12 @@ class ReminderReceiver : BroadcastReceiver() {
                 ) {
                     return@launch
                 }
+
+                val isEn = settings.language == AppLanguage.EN ||
+                    (settings.language == AppLanguage.SYSTEM && Locale.getDefault().language == "en")
+                val defaultPrompt = if (isEn) "Time to check in" else "Пора отметить привычку"
+                val doneLabel = if (isEn) "Done" else "Выполнено"
+                val minLabel = if (isEn) "Minimum" else "Минимум"
 
                 val openIntent = Intent(context, MainActivity::class.java).apply {
                     flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
@@ -81,9 +87,9 @@ class ReminderReceiver : BroadcastReceiver() {
                     val minHint = habit.minGoalLabel.ifBlank {
                         "${habit.minTargetValue?.let { formatClean(it) } ?: ""} ${habit.unit}".trim()
                     }
-                    "${context.getString(R.string.notif_default_text)} · ${context.getString(R.string.notif_action_min)}: $minHint"
+                    "$defaultPrompt · $minLabel: $minHint"
                 } else {
-                    context.getString(R.string.notif_default_text)
+                    defaultPrompt
                 }
 
                 val builder = NotificationCompat.Builder(context, ReminderScheduler.CHANNEL_ID)
@@ -93,10 +99,10 @@ class ReminderReceiver : BroadcastReceiver() {
                     .setPriority(NotificationCompat.PRIORITY_DEFAULT)
                     .setAutoCancel(true)
                     .setContentIntent(openPi)
-                    .addAction(0, context.getString(R.string.notif_action_done), donePi)
+                    .addAction(0, doneLabel, donePi)
 
                 if (habit.minTargetValue != null || habit.minGoalLabel.isNotBlank()) {
-                    builder.addAction(0, context.getString(R.string.notif_action_min), minPi)
+                    builder.addAction(0, minLabel, minPi)
                 }
 
                 NotificationManagerCompat.from(context).notify(habitId.toInt(), builder.build())
@@ -129,4 +135,3 @@ class ReminderReceiver : BroadcastReceiver() {
     private fun formatClean(v: Double): String =
         if (v % 1.0 == 0.0) v.toLong().toString() else v.toString()
 }
-

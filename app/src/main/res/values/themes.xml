@@ -1,9 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Theme.HabitFlow" parent="Theme.AppCompat.DayNight.NoActionBar">
-        <item name="android:windowBackground">#0D1F22</item>
+    <style name="Theme.HabitTrack" parent="Theme.AppCompat.DayNight.NoActionBar">
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
     </style>
 </resources>
-

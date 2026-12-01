@@ -17,7 +17,7 @@ import java.util.Locale
 object DateFormatting {
 
     fun activeLocale(language: AppLanguage): Locale = when (language) {
-        AppLanguage.RU -> Locale("ru", "RU")
+        AppLanguage.RU -> Locale.forLanguageTag("ru-RU")
         AppLanguage.EN -> Locale.ENGLISH
         AppLanguage.SYSTEM -> Locale.getDefault()
     }

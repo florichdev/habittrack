@@ -23,7 +23,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.DateRange
 import androidx.compose.material.icons.rounded.Info
@@ -58,6 +57,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -199,7 +199,7 @@ fun SettingsScreen(
                     }
                 }
 
-                // Dynamic Material You Switch (Android 12+)
+                // Dynamic Wallpaper Colors Switch (Android 12+)
                 if (supportsDynamic) {
                     ExpressiveCard(position = ExpressiveGroupPos.MIDDLE) {
                         Row(
@@ -554,164 +554,133 @@ fun SettingsScreen(
         }
 
         // =========================================================================
-        // 4. UPDATES & ABOUT (GitHub Releases in `github` flavor / 100% Offline in `rustore`)
+        // 4. UPDATES & ABOUT (GitHub Releases)
         // =========================================================================
         item { ExpressiveSectionHeader(strings.updatesSection) }
 
         item {
             Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                if (BuildConfig.ENABLE_GITHUB_UPDATES) {
-                    ExpressiveCard(position = ExpressiveGroupPos.TOP) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            ExpressiveIconBadge(Icons.Rounded.Refresh)
-                            Spacer(Modifier.width(12.dp))
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = "${strings.currentVersionLabel}: v${BuildConfig.VERSION_NAME}",
-                                    style = MaterialTheme.typography.titleMedium
-                                )
-                                Text(
-                                    text = "GitHub · ${BuildConfig.GITHUB_REPO}",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                        }
-
-                        Spacer(Modifier.height(12.dp))
-
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
-                                Text(strings.autoCheckUpdatesTitle, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
-                                Text(
-                                    text = strings.autoCheckUpdatesDesc,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                            Switch(checked = s.autoCheckUpdates, onCheckedChange = onSetAutoCheckUpdates)
-                        }
-
-                        Spacer(Modifier.height(12.dp))
-
-                        Button(
-                            onClick = onCheckUpdatesNow,
-                            enabled = updateState !is UpdateCheckResult.Checking,
-                            shape = RoundedCornerShape(16.dp),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            if (updateState is UpdateCheckResult.Checking) {
-                                CircularProgressIndicator(
-                                    modifier = Modifier.size(18.dp),
-                                    strokeWidth = 2.dp,
-                                    color = MaterialTheme.colorScheme.onPrimary
-                                )
-                                Spacer(Modifier.width(8.dp))
-                                Text(strings.checkingUpdates, textAlign = TextAlign.Center)
-                            } else {
-                                Text(strings.checkUpdatesBtn, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
-                            }
-                        }
-
-                        Spacer(Modifier.height(8.dp))
-                        when (updateState) {
-                            is UpdateCheckResult.UpToDate -> {
-                                Text(
-                                    text = "✓ ${strings.updateUpToDate} (v${updateState.currentVersion})",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.primary,
-                                    fontWeight = FontWeight.SemiBold,
-                                    textAlign = TextAlign.Center,
-                                    modifier = Modifier.fillMaxWidth()
-                                )
-                            }
-                            is UpdateCheckResult.UpdateAvailable -> {
-                                Surface(
-                                    shape = RoundedCornerShape(14.dp),
-                                    color = MaterialTheme.colorScheme.primaryContainer,
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .clickable { onOpenReleaseDialog(updateState.release) }
-                                ) {
-                                    Text(
-                                        text = "${strings.updateAvailableTitle}: ${updateState.release.tagName} →",
-                                        style = MaterialTheme.typography.labelLarge,
-                                        color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                        textAlign = TextAlign.Center,
-                                        modifier = Modifier.padding(12.dp)
-                                    )
-                                }
-                            }
-                            is UpdateCheckResult.Error -> {
-                                Text(
-                                    text = "${strings.updateErrorPrefix}${updateState.message}",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = sem.missed,
-                                    textAlign = TextAlign.Center,
-                                    modifier = Modifier.fillMaxWidth()
-                                )
-                            }
-                            else -> {}
-                        }
-                    }
-
-                    ExpressiveCard(position = ExpressiveGroupPos.BOTTOM) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            ExpressiveIconBadge(Icons.Rounded.Info)
-                            Spacer(Modifier.width(12.dp))
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(strings.openGithubRepo, style = MaterialTheme.typography.titleMedium)
-                                Text(
-                                    text = strings.githubPrivacyDesc,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                        }
-                        Spacer(Modifier.height(8.dp))
-                        OutlinedButton(
-                            onClick = { onOpenUrl("https://github.com/${BuildConfig.GITHUB_REPO}") },
-                            shape = RoundedCornerShape(16.dp),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Text("github.com/${BuildConfig.GITHUB_REPO}", fontSize = 13.sp, textAlign = TextAlign.Center)
-                        }
-                    }
-                } else {
-                    ExpressiveCard(
-                        position = ExpressiveGroupPos.SINGLE,
-                        containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
+                ExpressiveCard(position = ExpressiveGroupPos.TOP) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            ExpressiveIconBadge(Icons.Rounded.Info)
-                            Spacer(Modifier.width(12.dp))
-                            Column(modifier = Modifier.weight(1f)) {
+                        ExpressiveIconBadge(Icons.Rounded.Refresh)
+                        Spacer(Modifier.width(12.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "${strings.currentVersionLabel}: v${BuildConfig.VERSION_NAME}",
+                                style = MaterialTheme.typography.titleMedium
+                            )
+                            Text(
+                                text = "GitHub · ${BuildConfig.GITHUB_REPO}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+
+                    Spacer(Modifier.height(12.dp))
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+                            Text(strings.autoCheckUpdatesTitle, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                            Text(
+                                text = strings.autoCheckUpdatesDesc,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Switch(checked = s.autoCheckUpdates, onCheckedChange = onSetAutoCheckUpdates)
+                    }
+
+                    Spacer(Modifier.height(12.dp))
+
+                    Button(
+                        onClick = onCheckUpdatesNow,
+                        enabled = updateState !is UpdateCheckResult.Checking,
+                        shape = RoundedCornerShape(16.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        if (updateState is UpdateCheckResult.Checking) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(18.dp),
+                                strokeWidth = 2.dp,
+                                color = MaterialTheme.colorScheme.onPrimary
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Text(strings.checkingUpdates, textAlign = TextAlign.Center)
+                        } else {
+                            Text(strings.checkUpdatesBtn, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+                        }
+                    }
+
+                    Spacer(Modifier.height(8.dp))
+                    when (updateState) {
+                        is UpdateCheckResult.UpToDate -> {
+                            Text(
+                                text = "✓ ${strings.updateUpToDate} (v${updateState.currentVersion})",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.primary,
+                                fontWeight = FontWeight.SemiBold,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
+                        is UpdateCheckResult.UpdateAvailable -> {
+                            Surface(
+                                shape = RoundedCornerShape(14.dp),
+                                color = MaterialTheme.colorScheme.primaryContainer,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable { onOpenReleaseDialog(updateState.release) }
+                            ) {
                                 Text(
-                                    text = "${strings.rustoreOfflineTitle} · v${BuildConfig.VERSION_NAME}",
-                                    style = MaterialTheme.typography.titleMedium,
-                                    color = MaterialTheme.colorScheme.onPrimaryContainer
-                                )
-                                Spacer(Modifier.height(2.dp))
-                                Text(
-                                    text = strings.rustoreOfflineDesc,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.85f)
-                                )
-                                Spacer(Modifier.height(4.dp))
-                                Text(
-                                    text = "Open Source: github.com/${BuildConfig.GITHUB_REPO}",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
+                                    text = "${strings.updateAvailableTitle}: ${updateState.release.tagName} →",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    textAlign = TextAlign.Center,
+                                    modifier = Modifier.padding(12.dp)
                                 )
                             }
                         }
+                        is UpdateCheckResult.Error -> {
+                            Text(
+                                text = "${strings.updateErrorPrefix}${updateState.message}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = sem.missed,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
+                        else -> {}
+                    }
+                }
+
+                ExpressiveCard(position = ExpressiveGroupPos.BOTTOM) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        ExpressiveIconBadge(Icons.Rounded.Info)
+                        Spacer(Modifier.width(12.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(strings.openGithubRepo, style = MaterialTheme.typography.titleMedium)
+                            Text(
+                                text = strings.githubPrivacyDesc,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    OutlinedButton(
+                        onClick = { onOpenUrl("https://github.com/${BuildConfig.GITHUB_REPO}") },
+                        shape = RoundedCornerShape(16.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("github.com/${BuildConfig.GITHUB_REPO}", fontSize = 13.sp, textAlign = TextAlign.Center)
                     }
                 }
             }
@@ -719,7 +688,7 @@ fun SettingsScreen(
     }
 
     if (showCustomColorDialog) {
-        val seed = s.customAccentArgb ?: (s.accentPreset.swatchColor().value shr 32).toLong()
+        val seed = s.customAccentArgb ?: (s.accentPreset.swatchColor().toArgb().toLong() and 0xFFFFFFFFL)
         ColorPickerDialog(
             initialColorArgb = seed,
             title = strings.colorPickerTitle,
