@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -25,12 +26,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material3.Button
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -58,13 +56,17 @@ import ru.florichdev.habits.domain.model.TimeOfDay
 import ru.florichdev.habits.ui.components.ColorPickerDialog
 import ru.florichdev.habits.ui.components.ExpressiveCard
 import ru.florichdev.habits.ui.components.ExpressiveGroupPos
+import ru.florichdev.habits.ui.components.LiquidPillChip
 import ru.florichdev.habits.ui.components.argbToHex6
 import ru.florichdev.habits.ui.components.formatNumClean
+import ru.florichdev.habits.ui.components.liquidGlassSurface
 import ru.florichdev.habits.ui.i18n.LocalStrings
 import ru.florichdev.habits.ui.i18n.goalLabel
 import ru.florichdev.habits.ui.i18n.scheduleLabel
 import ru.florichdev.habits.ui.i18n.timeOfDayLabel
 import ru.florichdev.habits.ui.theme.HabitPaletteColors
+import ru.florichdev.habits.ui.theme.LocalSemanticColors
+import ru.florichdev.habits.ui.theme.LocalUiTokens
 import ru.florichdev.habits.ui.theme.contrastingOnColor
 import java.time.LocalDate
 
@@ -78,6 +80,8 @@ fun HabitEditorScreen(
     onSave: (Habit) -> Unit
 ) {
     val strings = LocalStrings.current
+    val sem = LocalSemanticColors.current
+    val tokens = LocalUiTokens.current
     val isEdit = initialHabit != null
 
     var name by remember { mutableStateOf(initialHabit?.name ?: "") }
@@ -121,21 +125,34 @@ fun HabitEditorScreen(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 10.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically
+                .padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            IconButton(onClick = onBack) {
-                Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = null)
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .liquidGlassSurface(shape = CircleShape, baseColor = sem.cardSurface)
+                    .clickable(onClick = onBack),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    Icons.AutoMirrored.Rounded.ArrowBack,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurface
+                )
             }
             Text(
                 text = if (isEdit) strings.editHabit else strings.addHabit,
                 style = MaterialTheme.typography.titleLarge,
+                color = MaterialTheme.colorScheme.onSurface,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.weight(1f)
             )
             Button(
                 enabled = name.trim().isNotEmpty(),
                 shape = CircleShape,
+                contentPadding = PaddingValues(horizontal = 18.dp, vertical = 10.dp),
                 onClick = {
                     val parsedTarget = if (type == HabitType.NUMERIC) {
                         (targetText.replace(',', '.').toDoubleOrNull() ?: 1.0).coerceAtLeast(0.0)
@@ -192,8 +209,8 @@ fun HabitEditorScreen(
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 16.dp, vertical = 6.dp)
-                .padding(bottom = 44.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+                .padding(bottom = 48.dp),
+            verticalArrangement = Arrangement.spacedBy(tokens.itemGap)
         ) {
             // Card 1: Name, Type, Goal & Mini-goal
             ExpressiveCard {
@@ -202,45 +219,48 @@ fun HabitEditorScreen(
                     onValueChange = { name = it.take(100) },
                     label = { Text(strings.habitName) },
                     singleLine = true,
-                    shape = RoundedCornerShape(16.dp),
+                    shape = RoundedCornerShape(18.dp),
                     modifier = Modifier.fillMaxWidth()
                 )
 
-                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(14.dp))
                 SectionLabel(strings.habitType)
-                FlowRow(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)
-                ) {
-                    FilterChip(
-                        selected = type == HabitType.BOOLEAN,
-                        onClick = { type = HabitType.BOOLEAN },
-                        label = { Text(strings.typeBoolean, maxLines = 1, softWrap = false) }
-                    )
-                    FilterChip(
-                        selected = type == HabitType.NUMERIC,
-                        onClick = { type = HabitType.NUMERIC },
-                        label = { Text(strings.typeNumeric, maxLines = 1, softWrap = false) }
-                    )
-                }
-
                 Spacer(Modifier.height(8.dp))
-                SectionLabel(strings.goalDirection)
                 FlowRow(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    LiquidPillChip(
+                        text = strings.typeBoolean,
+                        selected = type == HabitType.BOOLEAN,
+                        onClick = { type = HabitType.BOOLEAN }
+                    )
+                    LiquidPillChip(
+                        text = strings.typeNumeric,
+                        selected = type == HabitType.NUMERIC,
+                        onClick = { type = HabitType.NUMERIC }
+                    )
+                }
+
+                Spacer(Modifier.height(14.dp))
+                SectionLabel(strings.goalDirection)
+                Spacer(Modifier.height(8.dp))
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     GoalType.entries.forEach { gt ->
-                        FilterChip(
+                        LiquidPillChip(
+                            text = strings.goalLabel(gt),
                             selected = goalType == gt,
-                            onClick = { goalType = gt },
-                            label = { Text(strings.goalLabel(gt), maxLines = 1, softWrap = false) }
+                            onClick = { goalType = gt }
                         )
                     }
                 }
 
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(14.dp))
                 if (type == HabitType.NUMERIC) {
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
                         OutlinedTextField(
@@ -248,7 +268,7 @@ fun HabitEditorScreen(
                             onValueChange = { s -> targetText = s.filter { it.isDigit() || it == '.' || it == ',' } },
                             label = { Text(strings.targetLabel, maxLines = 1) },
                             singleLine = true,
-                            shape = RoundedCornerShape(16.dp),
+                            shape = RoundedCornerShape(18.dp),
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                             modifier = Modifier.weight(1f)
                         )
@@ -257,19 +277,19 @@ fun HabitEditorScreen(
                             onValueChange = { s -> minTargetText = s.filter { it.isDigit() || it == '.' || it == ',' } },
                             label = { Text(strings.minTargetLabel, maxLines = 1) },
                             singleLine = true,
-                            shape = RoundedCornerShape(16.dp),
+                            shape = RoundedCornerShape(18.dp),
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                             modifier = Modifier.weight(1f)
                         )
                     }
-                    Spacer(Modifier.height(8.dp))
+                    Spacer(Modifier.height(10.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
                         OutlinedTextField(
                             value = stepText,
                             onValueChange = { s -> stepText = s.filter { it.isDigit() || it == '.' || it == ',' } },
                             label = { Text(strings.stepLabel, maxLines = 1) },
                             singleLine = true,
-                            shape = RoundedCornerShape(16.dp),
+                            shape = RoundedCornerShape(18.dp),
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                             modifier = Modifier.weight(1f)
                         )
@@ -278,7 +298,7 @@ fun HabitEditorScreen(
                             onValueChange = { unit = it.take(24) },
                             label = { Text(strings.unitLabel, maxLines = 1) },
                             singleLine = true,
-                            shape = RoundedCornerShape(16.dp),
+                            shape = RoundedCornerShape(18.dp),
                             modifier = Modifier.weight(1f)
                         )
                     }
@@ -288,11 +308,11 @@ fun HabitEditorScreen(
                         onValueChange = { minGoalLabel = it.take(100) },
                         label = { Text(strings.minGoalHintLabel) },
                         singleLine = true,
-                        shape = RoundedCornerShape(16.dp),
+                        shape = RoundedCornerShape(18.dp),
                         modifier = Modifier.fillMaxWidth()
                     )
                 }
-                Spacer(Modifier.height(6.dp))
+                Spacer(Modifier.height(8.dp))
                 Text(
                     text = strings.minGoalExplain,
                     style = MaterialTheme.typography.bodySmall,
@@ -302,30 +322,30 @@ fun HabitEditorScreen(
                 )
             }
 
-            // Card 2: Schedule & Time of day (CIS Mon–Sun, centered non-wrapping day buttons)
+            // Card 2: Schedule & Time of day (CIS Mon–Sun)
             ExpressiveCard {
                 SectionLabel(strings.scheduleLabel)
-                Spacer(Modifier.height(4.dp))
+                Spacer(Modifier.height(8.dp))
                 FlowRow(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     ScheduleType.entries.forEach { st ->
-                        FilterChip(
+                        LiquidPillChip(
+                            text = strings.scheduleLabel(st),
                             selected = scheduleType == st,
-                            onClick = { scheduleType = st },
-                            label = { Text(strings.scheduleLabel(st), maxLines = 1, softWrap = false) }
+                            onClick = { scheduleType = st }
                         )
                     }
                 }
 
                 when (scheduleType) {
                     ScheduleType.WEEKDAYS -> {
-                        Spacer(Modifier.height(10.dp))
+                        Spacer(Modifier.height(12.dp))
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             for (d in 1..7) {
@@ -333,11 +353,12 @@ fun HabitEditorScreen(
                                 val active = (weekdayMask and bit) != 0
                                 Box(
                                     modifier = Modifier
-                                        .size(38.dp)
+                                        .weight(1f)
+                                        .height(40.dp)
                                         .clip(RoundedCornerShape(12.dp))
                                         .background(
                                             if (active) MaterialTheme.colorScheme.primary
-                                            else MaterialTheme.colorScheme.surfaceContainerHigh
+                                            else sem.emptyCell
                                         )
                                         .clickable {
                                             val next = weekdayMask xor bit
@@ -358,31 +379,35 @@ fun HabitEditorScreen(
                         }
                     }
                     ScheduleType.TIMES_PER_WEEK -> {
-                        Spacer(Modifier.height(8.dp))
+                        Spacer(Modifier.height(10.dp))
                         FlowRow(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally)
+                            horizontalArrangement = Arrangement.spacedBy(7.dp, Alignment.CenterHorizontally),
+                            verticalArrangement = Arrangement.spacedBy(7.dp)
                         ) {
                             (1..7).forEach { n ->
-                                FilterChip(
+                                LiquidPillChip(
+                                    text = "$n×",
                                     selected = timesPerWeek == n,
                                     onClick = { timesPerWeek = n },
-                                    label = { Text("$n×", maxLines = 1, softWrap = false) }
+                                    contentPadding = PaddingValues(horizontal = 13.dp, vertical = 8.dp)
                                 )
                             }
                         }
                     }
                     ScheduleType.EVERY_N_DAYS -> {
-                        Spacer(Modifier.height(8.dp))
+                        Spacer(Modifier.height(10.dp))
                         FlowRow(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)
+                            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             listOf(2, 3, 4, 5, 7).forEach { n ->
-                                FilterChip(
+                                LiquidPillChip(
+                                    text = "$n ${strings.daysShort}",
                                     selected = everyNDays == n,
                                     onClick = { everyNDays = n },
-                                    label = { Text("$n ${strings.daysShort}", maxLines = 1, softWrap = false) }
+                                    contentPadding = PaddingValues(horizontal = 13.dp, vertical = 8.dp)
                                 )
                             }
                         }
@@ -390,65 +415,65 @@ fun HabitEditorScreen(
                     ScheduleType.DAILY -> {}
                 }
 
-                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(16.dp))
                 SectionLabel(strings.timeOfDayLabel)
-                Spacer(Modifier.height(4.dp))
+                Spacer(Modifier.height(8.dp))
                 FlowRow(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     TimeOfDay.entries.forEach { tod ->
-                        FilterChip(
+                        LiquidPillChip(
+                            text = strings.timeOfDayLabel(tod),
                             selected = timeOfDay == tod,
-                            onClick = { timeOfDay = tod },
-                            label = { Text(strings.timeOfDayLabel(tod), maxLines = 1, softWrap = false) }
+                            onClick = { timeOfDay = tod }
                         )
                     }
                 }
             }
 
-            // Card 3: Category & Full Custom Color Picker (Presets + HEX / Palette)
+            // Card 3: Category & Full Custom Color Picker
             ExpressiveCard(horizontalAlignment = Alignment.CenterHorizontally) {
                 SectionLabel(strings.categoryLabel, Modifier.fillMaxWidth())
-                Spacer(Modifier.height(4.dp))
+                Spacer(Modifier.height(8.dp))
                 FlowRow(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     strings.defaultCategories.forEach { cat ->
-                        FilterChip(
+                        LiquidPillChip(
+                            text = cat,
                             selected = category == cat,
-                            onClick = { category = if (category == cat) "" else cat },
-                            label = { Text(cat, maxLines = 1, softWrap = false) }
+                            onClick = { category = if (category == cat) "" else cat }
                         )
                     }
                 }
-                Spacer(Modifier.height(6.dp))
+                Spacer(Modifier.height(10.dp))
                 OutlinedTextField(
                     value = category,
                     onValueChange = { category = it.take(32) },
                     label = { Text(strings.categoryLabel) },
                     singleLine = true,
-                    shape = RoundedCornerShape(16.dp),
+                    shape = RoundedCornerShape(18.dp),
                     modifier = Modifier.fillMaxWidth()
                 )
 
-                Spacer(Modifier.height(14.dp))
+                Spacer(Modifier.height(16.dp))
                 SectionLabel(strings.colorLabel, Modifier.fillMaxWidth())
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(10.dp))
                 FlowRow(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     HabitPaletteColors.forEach { c ->
                         val selected = (colorArgb and 0xFFFFFFL) == (c and 0xFFFFFFL)
                         val col = Color(c)
                         Box(
                             modifier = Modifier
-                                .size(36.dp)
+                                .size(38.dp)
                                 .clip(CircleShape)
                                 .background(col)
                                 .border(
@@ -471,18 +496,17 @@ fun HabitEditorScreen(
                     }
                 }
 
-                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(14.dp))
                 val chosenColor = Color(colorArgb)
-                Surface(
-                    shape = CircleShape,
-                    color = chosenColor.copy(alpha = 0.2f),
+                Box(
                     modifier = Modifier
                         .clip(CircleShape)
+                        .background(chosenColor.copy(alpha = 0.20f))
                         .border(2.dp, chosenColor, CircleShape)
                         .clickable { showColorPicker = true }
+                        .padding(horizontal = 18.dp, vertical = 10.dp)
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.Center
                     ) {
@@ -492,10 +516,11 @@ fun HabitEditorScreen(
                                 .clip(CircleShape)
                                 .background(chosenColor)
                         )
-                        Spacer(Modifier.width(8.dp))
+                        Spacer(Modifier.width(9.dp))
                         Text(
                             text = "${strings.customColorBtn} · #${argbToHex6(colorArgb)}",
                             style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.onSurface,
                             fontFamily = FontFamily.Monospace,
                             fontWeight = FontWeight.Bold
                         )
@@ -504,7 +529,7 @@ fun HabitEditorScreen(
             }
 
             // Card 4: Smart Progression & Reminder
-            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 if (type == HabitType.NUMERIC) {
                     ExpressiveCard(position = ExpressiveGroupPos.TOP) {
                         Row(
@@ -512,8 +537,13 @@ fun HabitEditorScreen(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
-                                Text(strings.smartProgression, style = MaterialTheme.typography.titleMedium)
+                            Column(modifier = Modifier.weight(1f).padding(end = 14.dp)) {
+                                Text(
+                                    strings.smartProgression,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                Spacer(Modifier.height(2.dp))
                                 Text(
                                     text = strings.smartProgressionDesc,
                                     style = MaterialTheme.typography.bodySmall,
@@ -523,14 +553,14 @@ fun HabitEditorScreen(
                             Switch(checked = progEnabled, onCheckedChange = { progEnabled = it })
                         }
                         if (progEnabled) {
-                            Spacer(Modifier.height(10.dp))
+                            Spacer(Modifier.height(12.dp))
                             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
                                 OutlinedTextField(
                                     value = progStepText,
                                     onValueChange = { s -> progStepText = s.filter { it.isDigit() || it == '.' || it == ',' } },
                                     label = { Text(strings.progressionStep, maxLines = 1) },
                                     singleLine = true,
-                                    shape = RoundedCornerShape(16.dp),
+                                    shape = RoundedCornerShape(18.dp),
                                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                                     modifier = Modifier.weight(1f)
                                 )
@@ -539,7 +569,7 @@ fun HabitEditorScreen(
                                     onValueChange = { s -> progThresholdText = s.filter { it.isDigit() }.take(3) },
                                     label = { Text(strings.progressionAfter, maxLines = 1) },
                                     singleLine = true,
-                                    shape = RoundedCornerShape(16.dp),
+                                    shape = RoundedCornerShape(18.dp),
                                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                                     modifier = Modifier.weight(1f)
                                 )
@@ -556,8 +586,13 @@ fun HabitEditorScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
-                            Text(strings.reminderLabel, style = MaterialTheme.typography.titleMedium)
+                        Column(modifier = Modifier.weight(1f).padding(end = 14.dp)) {
+                            Text(
+                                strings.reminderLabel,
+                                style = MaterialTheme.typography.titleMedium,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Spacer(Modifier.height(2.dp))
                             Text(
                                 text = strings.reminderDesc,
                                 style = MaterialTheme.typography.bodySmall,
@@ -573,7 +608,7 @@ fun HabitEditorScreen(
                         )
                     }
                     if (reminderEnabled) {
-                        Spacer(Modifier.height(10.dp))
+                        Spacer(Modifier.height(12.dp))
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
@@ -584,17 +619,17 @@ fun HabitEditorScreen(
                                 onValueChange = { s -> reminderHourText = s.filter { it.isDigit() }.take(2) },
                                 label = { Text("HH") },
                                 singleLine = true,
-                                shape = RoundedCornerShape(16.dp),
+                                shape = RoundedCornerShape(18.dp),
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                                 modifier = Modifier.width(92.dp)
                             )
-                            Text(" : ", style = MaterialTheme.typography.titleLarge)
+                            Text(" : ", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface)
                             OutlinedTextField(
                                 value = reminderMinuteText,
                                 onValueChange = { s -> reminderMinuteText = s.filter { it.isDigit() }.take(2) },
                                 label = { Text("MM") },
                                 singleLine = true,
-                                shape = RoundedCornerShape(16.dp),
+                                shape = RoundedCornerShape(18.dp),
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                                 modifier = Modifier.width(92.dp)
                             )
@@ -627,6 +662,7 @@ private fun SectionLabel(text: String, modifier: Modifier = Modifier) {
         text = text,
         style = MaterialTheme.typography.labelLarge,
         color = MaterialTheme.colorScheme.primary,
+        fontWeight = FontWeight.ExtraBold,
         modifier = modifier
     )
 }

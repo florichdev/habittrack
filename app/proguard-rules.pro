@@ -1,3 +1,7 @@
+# Open-source transparency: keep shrinking & resource optimization active,
+# but avoid aggressive identifier obfuscation that triggers false-positive heuristics.
+-dontobfuscate
+
 # Room & local DB
 -keep class ru.florichdev.habits.data.db.** { *; }
 -keep class * extends androidx.room.RoomDatabase

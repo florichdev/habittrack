@@ -32,12 +32,11 @@ import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Slider
-import androidx.compose.material3.Surface
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -81,6 +80,7 @@ import ru.florichdev.habits.ui.components.ExpressiveCard
 import ru.florichdev.habits.ui.components.ExpressiveGroupPos
 import ru.florichdev.habits.ui.components.ExpressiveIconBadge
 import ru.florichdev.habits.ui.components.ExpressiveSectionHeader
+import ru.florichdev.habits.ui.components.LiquidPillChip
 import ru.florichdev.habits.ui.components.argbToHex6
 import ru.florichdev.habits.ui.i18n.LocalStrings
 import ru.florichdev.habits.ui.i18n.cornerLabel
@@ -88,6 +88,7 @@ import ru.florichdev.habits.ui.i18n.densityLabel
 import ru.florichdev.habits.ui.i18n.scaleLabel
 import ru.florichdev.habits.ui.i18n.themeLabel
 import ru.florichdev.habits.ui.theme.LocalSemanticColors
+import ru.florichdev.habits.ui.theme.LocalUiTokens
 import ru.florichdev.habits.ui.theme.contrastingOnColor
 import ru.florichdev.habits.ui.theme.swatchColor
 import ru.florichdev.habits.ui.util.AppIconManager
@@ -109,7 +110,8 @@ fun SettingsScreen(
     onSetDynamicColor: (Boolean) -> Unit,
     onSetAccentPreset: (AccentPreset) -> Unit,
     onSetCustomAccent: (Long?) -> Unit,
-    onSetGlassIntensity: (Float) -> Unit,
+    onPreviewGlassIntensity: (Float) -> Unit,
+    onCommitGlassIntensity: (Float) -> Unit,
     onSetUiScale: (UiScale) -> Unit,
     onSetCornerStyle: (CornerStyle) -> Unit,
     onSetCardDensity: (CardDensity) -> Unit,
@@ -128,6 +130,7 @@ fun SettingsScreen(
 ) {
     val strings = LocalStrings.current
     val sem = LocalSemanticColors.current
+    val tokens = LocalUiTokens.current
     val context = LocalContext.current
     val s = state.settings
     val supportsDynamic = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
@@ -142,13 +145,14 @@ fun SettingsScreen(
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 104.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 116.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {
             Text(
                 text = strings.settingsTitle,
                 style = MaterialTheme.typography.headlineMedium,
+                color = MaterialTheme.colorScheme.onSurface,
                 textAlign = TextAlign.Center,
                 modifier = Modifier
                     .fillMaxWidth()
@@ -162,65 +166,86 @@ fun SettingsScreen(
         item { ExpressiveSectionHeader(strings.appearanceSection) }
 
         item {
-            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 // Theme Mode
                 ExpressiveCard(position = ExpressiveGroupPos.TOP) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         ExpressiveIconBadge(Icons.Rounded.Star)
                         Spacer(Modifier.width(12.dp))
-                        Text(strings.themeTitle, style = MaterialTheme.typography.titleMedium)
+                        Text(
+                            strings.themeTitle,
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
                     }
-                    Spacer(Modifier.height(10.dp))
+                    Spacer(Modifier.height(14.dp))
                     FlowRow(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         listOf(ThemeMode.SYSTEM, ThemeMode.LIGHT, ThemeMode.DARK).forEach { m ->
                             val selected = s.themeMode == m || (m == ThemeMode.DARK && s.themeMode == ThemeMode.AMOLED)
-                            FilterChip(
+                            LiquidPillChip(
+                                text = strings.themeLabel(m),
                                 selected = selected,
-                                onClick = { onSetTheme(m) },
-                                label = { Text(strings.themeLabel(m), maxLines = 1, softWrap = false) }
+                                onClick = { onSetTheme(m) }
                             )
                         }
                     }
                 }
 
-                // Liquid Glass Transparency Slider (0% Off .. 100% Crystal Glass)
+                // Liquid Glass Transparency Slider (0% Off .. 100% Crystal Glass, silky 120fps preview)
                 ExpressiveCard(position = ExpressiveGroupPos.MIDDLE) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(strings.glassTitle, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-                        Surface(shape = CircleShape, color = MaterialTheme.colorScheme.primaryContainer) {
+                        Text(
+                            strings.glassTitle,
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.weight(1f).padding(end = 10.dp)
+                        )
+                        Box(
+                            modifier = Modifier
+                                .clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.primary.copy(alpha = if (tokens.isDark) 0.22f else 0.14f))
+                                .padding(horizontal = 12.dp, vertical = 4.dp)
+                        ) {
                             Text(
                                 text = "${(s.glassIntensity * 100f).roundToInt()}%",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                fontWeight = FontWeight.Bold,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp)
+                                style = MaterialTheme.typography.labelLarge,
+                                color = MaterialTheme.colorScheme.primary,
+                                fontWeight = FontWeight.ExtraBold
                             )
                         }
                     }
-                    Spacer(Modifier.height(2.dp))
+                    Spacer(Modifier.height(6.dp))
                     Text(
                         text = strings.glassDesc,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
+                    Spacer(Modifier.height(6.dp))
                     Slider(
                         value = s.glassIntensity,
-                        onValueChange = onSetGlassIntensity,
+                        onValueChange = onPreviewGlassIntensity,
+                        onValueChangeFinished = { onCommitGlassIntensity(s.glassIntensity) },
                         valueRange = 0f..1f,
+                        colors = SliderDefaults.colors(
+                            thumbColor = MaterialTheme.colorScheme.primary,
+                            activeTrackColor = MaterialTheme.colorScheme.primary,
+                            inactiveTrackColor = sem.emptyCell
+                        ),
                         modifier = Modifier.fillMaxWidth()
                     )
+                    Spacer(Modifier.height(6.dp))
                     FlowRow(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         val presets = listOf(
                             0f to strings.glassOff,
@@ -229,10 +254,11 @@ fun SettingsScreen(
                             1.0f to strings.glassMax
                         )
                         presets.forEach { (v, lbl) ->
-                            FilterChip(
+                            LiquidPillChip(
+                                text = lbl,
                                 selected = abs(s.glassIntensity - v) < 0.08f,
-                                onClick = { onSetGlassIntensity(v) },
-                                label = { Text(lbl, maxLines = 1, softWrap = false) }
+                                onClick = { onCommitGlassIntensity(v) },
+                                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)
                             )
                         }
                     }
@@ -245,9 +271,13 @@ fun SettingsScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
-                            Text(strings.amoledTitle, style = MaterialTheme.typography.titleMedium)
-                            Spacer(Modifier.height(2.dp))
+                        Column(modifier = Modifier.weight(1f).padding(end = 14.dp)) {
+                            Text(
+                                strings.amoledTitle,
+                                style = MaterialTheme.typography.titleMedium,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Spacer(Modifier.height(3.dp))
                             Text(
                                 text = strings.amoledDesc,
                                 style = MaterialTheme.typography.bodySmall,
@@ -266,9 +296,13 @@ fun SettingsScreen(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
-                                Text(strings.dynamicColorTitle, style = MaterialTheme.typography.titleMedium)
-                                Spacer(Modifier.height(2.dp))
+                            Column(modifier = Modifier.weight(1f).padding(end = 14.dp)) {
+                                Text(
+                                    strings.dynamicColorTitle,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                Spacer(Modifier.height(3.dp))
                                 Text(
                                     text = strings.dynamicColorDesc,
                                     style = MaterialTheme.typography.bodySmall,
@@ -286,9 +320,10 @@ fun SettingsScreen(
                         Text(
                             text = strings.accentPaletteTitle,
                             style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onSurface,
                             modifier = Modifier.fillMaxWidth()
                         )
-                        Spacer(Modifier.height(12.dp))
+                        Spacer(Modifier.height(14.dp))
                         FlowRow(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
@@ -322,22 +357,24 @@ fun SettingsScreen(
                             }
                         }
 
-                        Spacer(Modifier.height(12.dp))
+                        Spacer(Modifier.height(14.dp))
                         val customColor = s.customAccentArgb?.let { Color(it) }
-                        Surface(
-                            shape = CircleShape,
-                            color = if (customColor != null) customColor.copy(alpha = 0.2f) else MaterialTheme.colorScheme.surfaceContainerHigh,
+                        Box(
                             modifier = Modifier
                                 .clip(CircleShape)
+                                .background(
+                                    if (customColor != null) customColor.copy(alpha = 0.20f)
+                                    else sem.emptyCell
+                                )
                                 .border(
                                     width = if (customColor != null) 2.dp else 1.dp,
                                     color = customColor ?: MaterialTheme.colorScheme.outlineVariant,
                                     shape = CircleShape
                                 )
                                 .clickable { showCustomColorDialog = true }
+                                .padding(horizontal = 18.dp, vertical = 10.dp)
                         ) {
                             Row(
-                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 9.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.Center
                             ) {
@@ -362,7 +399,7 @@ fun SettingsScreen(
                                             }
                                         )
                                 )
-                                Spacer(Modifier.width(8.dp))
+                                Spacer(Modifier.width(9.dp))
                                 Text(
                                     text = if (s.customAccentArgb != null) {
                                         "${strings.customColorBtn} · #${argbToHex6(s.customAccentArgb)}"
@@ -370,6 +407,7 @@ fun SettingsScreen(
                                         strings.customColorBtn
                                     },
                                     style = MaterialTheme.typography.labelLarge,
+                                    color = MaterialTheme.colorScheme.onSurface,
                                     fontFamily = if (s.customAccentArgb != null) FontFamily.Monospace else FontFamily.Default,
                                     fontWeight = FontWeight.Bold
                                 )
@@ -380,52 +418,64 @@ fun SettingsScreen(
 
                 // UI Scale, Corner Style & Density
                 ExpressiveCard(position = ExpressiveGroupPos.MIDDLE) {
-                    Text(strings.uiScaleTitle, style = MaterialTheme.typography.titleMedium)
-                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        strings.uiScaleTitle,
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Spacer(Modifier.height(10.dp))
                     FlowRow(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         UiScale.entries.forEach { sc ->
-                            FilterChip(
+                            LiquidPillChip(
+                                text = strings.scaleLabel(sc),
                                 selected = s.uiScale == sc,
-                                onClick = { onSetUiScale(sc) },
-                                label = { Text(strings.scaleLabel(sc), maxLines = 1, softWrap = false) }
+                                onClick = { onSetUiScale(sc) }
                             )
                         }
                     }
 
-                    Spacer(Modifier.height(12.dp))
-                    Text(strings.cornerStyleTitle, style = MaterialTheme.typography.titleMedium)
-                    Spacer(Modifier.height(6.dp))
+                    Spacer(Modifier.height(16.dp))
+                    Text(
+                        strings.cornerStyleTitle,
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Spacer(Modifier.height(10.dp))
                     FlowRow(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         CornerStyle.entries.forEach { cs ->
-                            FilterChip(
+                            LiquidPillChip(
+                                text = strings.cornerLabel(cs),
                                 selected = s.cornerStyle == cs,
-                                onClick = { onSetCornerStyle(cs) },
-                                label = { Text(strings.cornerLabel(cs), maxLines = 1, softWrap = false) }
+                                onClick = { onSetCornerStyle(cs) }
                             )
                         }
                     }
 
-                    Spacer(Modifier.height(12.dp))
-                    Text(strings.densityTitle, style = MaterialTheme.typography.titleMedium)
-                    Spacer(Modifier.height(6.dp))
+                    Spacer(Modifier.height(16.dp))
+                    Text(
+                        strings.densityTitle,
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Spacer(Modifier.height(10.dp))
                     FlowRow(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         CardDensity.entries.forEach { d ->
-                            FilterChip(
+                            LiquidPillChip(
+                                text = strings.densityLabel(d),
                                 selected = s.cardDensity == d,
-                                onClick = { onSetCardDensity(d) },
-                                label = { Text(strings.densityLabel(d), maxLines = 1, softWrap = false) }
+                                onClick = { onSetCardDensity(d) }
                             )
                         }
                     }
@@ -433,15 +483,19 @@ fun SettingsScreen(
 
                 // 8 Switchable App Icons (2 centered rows of 4, NO text titles under icons!)
                 ExpressiveCard(position = ExpressiveGroupPos.BOTTOM) {
-                    Text(strings.appIconTitle, style = MaterialTheme.typography.titleMedium)
-                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        strings.appIconTitle,
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Spacer(Modifier.height(4.dp))
                     Text(
                         text = strings.appIconDesc,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    Spacer(Modifier.height(14.dp))
-                    Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                    Spacer(Modifier.height(16.dp))
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
                         AppIconStyle.entries.chunked(4).forEach { rowStyles ->
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
@@ -455,7 +509,7 @@ fun SettingsScreen(
                                         modifier = Modifier
                                             .clip(RoundedCornerShape(20.dp))
                                             .background(
-                                                if (selected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.72f)
+                                                if (selected) MaterialTheme.colorScheme.primary.copy(alpha = if (tokens.isDark) 0.22f else 0.16f)
                                                 else Color.Transparent
                                             )
                                             .clickable {
@@ -479,33 +533,37 @@ fun SettingsScreen(
         item { ExpressiveSectionHeader(strings.calendarAndLangSection) }
 
         item {
-            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 ExpressiveCard(position = ExpressiveGroupPos.TOP) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         ExpressiveIconBadge(Icons.Rounded.Settings)
                         Spacer(Modifier.width(12.dp))
-                        Text(strings.languageTitle, style = MaterialTheme.typography.titleMedium)
+                        Text(
+                            strings.languageTitle,
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
                     }
-                    Spacer(Modifier.height(10.dp))
+                    Spacer(Modifier.height(14.dp))
                     FlowRow(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        FilterChip(
+                        LiquidPillChip(
+                            text = strings.langSystem,
                             selected = s.language == AppLanguage.SYSTEM,
-                            onClick = { onSetLanguage(AppLanguage.SYSTEM) },
-                            label = { Text(strings.langSystem, maxLines = 1, softWrap = false) }
+                            onClick = { onSetLanguage(AppLanguage.SYSTEM) }
                         )
-                        FilterChip(
+                        LiquidPillChip(
+                            text = "Русский",
                             selected = s.language == AppLanguage.RU,
-                            onClick = { onSetLanguage(AppLanguage.RU) },
-                            label = { Text("Русский", maxLines = 1, softWrap = false) }
+                            onClick = { onSetLanguage(AppLanguage.RU) }
                         )
-                        FilterChip(
+                        LiquidPillChip(
+                            text = "English",
                             selected = s.language == AppLanguage.EN,
-                            onClick = { onSetLanguage(AppLanguage.EN) },
-                            label = { Text("English", maxLines = 1, softWrap = false) }
+                            onClick = { onSetLanguage(AppLanguage.EN) }
                         )
                     }
                 }
@@ -515,8 +573,12 @@ fun SettingsScreen(
                         ExpressiveIconBadge(Icons.Rounded.DateRange)
                         Spacer(Modifier.width(12.dp))
                         Column(modifier = Modifier.weight(1f)) {
-                            Text(strings.dayCutoffTitle, style = MaterialTheme.typography.titleMedium)
-                            Spacer(Modifier.height(2.dp))
+                            Text(
+                                strings.dayCutoffTitle,
+                                style = MaterialTheme.typography.titleMedium,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Spacer(Modifier.height(3.dp))
                             Text(
                                 text = strings.dayCutoffDesc,
                                 style = MaterialTheme.typography.bodySmall,
@@ -524,25 +586,27 @@ fun SettingsScreen(
                             )
                         }
                     }
-                    Spacer(Modifier.height(10.dp))
+                    Spacer(Modifier.height(14.dp))
                     FlowRow(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         (0..5).forEach { h ->
-                            FilterChip(
+                            LiquidPillChip(
+                                text = "${h.toString().padStart(2, '0')}:00",
                                 selected = s.dayCutoffHour == h,
                                 onClick = { onSetCutoffHour(h) },
-                                label = { Text("${h.toString().padStart(2, '0')}:00", maxLines = 1, softWrap = false) }
+                                contentPadding = PaddingValues(horizontal = 13.dp, vertical = 8.dp)
                             )
                         }
                     }
-                    Spacer(Modifier.height(10.dp))
+                    Spacer(Modifier.height(12.dp))
                     Text(
                         text = "${strings.dateFormatHint} $sampleSystemDate",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.primary,
+                        fontWeight = FontWeight.SemiBold,
                         textAlign = TextAlign.Center,
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -556,27 +620,27 @@ fun SettingsScreen(
         item { ExpressiveSectionHeader(strings.backupTitle) }
 
         item {
-            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 ExpressiveCard(position = ExpressiveGroupPos.TOP) {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         FilledTonalButton(
                             onClick = onExportJson,
-                            shape = RoundedCornerShape(16.dp),
-                            modifier = Modifier.fillMaxWidth()
+                            shape = CircleShape,
+                            modifier = Modifier.fillMaxWidth().height(46.dp)
                         ) {
-                            Text(strings.exportJson, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
+                            Text(strings.exportJson, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
                         }
                         OutlinedButton(
                             onClick = onImportJson,
-                            shape = RoundedCornerShape(16.dp),
-                            modifier = Modifier.fillMaxWidth()
+                            shape = CircleShape,
+                            modifier = Modifier.fillMaxWidth().height(46.dp)
                         ) {
                             Text(strings.importJson, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
                         }
                         OutlinedButton(
                             onClick = onExportCsv,
-                            shape = RoundedCornerShape(16.dp),
-                            modifier = Modifier.fillMaxWidth()
+                            shape = CircleShape,
+                            modifier = Modifier.fillMaxWidth().height(46.dp)
                         ) {
                             Text(strings.exportCsv, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
                         }
@@ -584,8 +648,12 @@ fun SettingsScreen(
                 }
 
                 ExpressiveCard(position = ExpressiveGroupPos.BOTTOM) {
-                    Text(strings.archivedTitle, style = MaterialTheme.typography.titleMedium)
-                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        strings.archivedTitle,
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Spacer(Modifier.height(8.dp))
                     if (state.archivedHabits.isEmpty()) {
                         Text(
                             text = strings.noArchived,
@@ -603,6 +671,7 @@ fun SettingsScreen(
                                 Text(
                                     text = h.name,
                                     style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurface,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                     modifier = Modifier.weight(1f)
@@ -624,7 +693,7 @@ fun SettingsScreen(
         item { ExpressiveSectionHeader(strings.updatesSection) }
 
         item {
-            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 if (BuildConfig.ENABLE_UPDATER) {
                     ExpressiveCard(position = ExpressiveGroupPos.TOP) {
                         Row(
@@ -636,8 +705,10 @@ fun SettingsScreen(
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     text = "${strings.currentVersionLabel}: v${BuildConfig.VERSION_NAME}",
-                                    style = MaterialTheme.typography.titleMedium
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = MaterialTheme.colorScheme.onSurface
                                 )
+                                Spacer(Modifier.height(2.dp))
                                 Text(
                                     text = "GitHub · ${BuildConfig.GITHUB_REPO}",
                                     style = MaterialTheme.typography.bodySmall,
@@ -646,15 +717,21 @@ fun SettingsScreen(
                             }
                         }
 
-                        Spacer(Modifier.height(12.dp))
+                        Spacer(Modifier.height(14.dp))
 
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
-                                Text(strings.autoCheckUpdatesTitle, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                            Column(modifier = Modifier.weight(1f).padding(end = 14.dp)) {
+                                Text(
+                                    strings.autoCheckUpdatesTitle,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                                Spacer(Modifier.height(2.dp))
                                 Text(
                                     text = strings.autoCheckUpdatesDesc,
                                     style = MaterialTheme.typography.bodySmall,
@@ -664,13 +741,13 @@ fun SettingsScreen(
                             Switch(checked = s.autoCheckUpdates, onCheckedChange = onSetAutoCheckUpdates)
                         }
 
-                        Spacer(Modifier.height(12.dp))
+                        Spacer(Modifier.height(14.dp))
 
                         Button(
                             onClick = onCheckUpdatesNow,
                             enabled = updateState !is UpdateCheckResult.Checking,
-                            shape = RoundedCornerShape(16.dp),
-                            modifier = Modifier.fillMaxWidth()
+                            shape = CircleShape,
+                            modifier = Modifier.fillMaxWidth().height(46.dp)
                         ) {
                             if (updateState is UpdateCheckResult.Checking) {
                                 CircularProgressIndicator(
@@ -685,7 +762,7 @@ fun SettingsScreen(
                             }
                         }
 
-                        Spacer(Modifier.height(8.dp))
+                        Spacer(Modifier.height(10.dp))
                         when (updateState) {
                             is UpdateCheckResult.UpToDate -> {
                                 Text(
@@ -698,19 +775,21 @@ fun SettingsScreen(
                                 )
                             }
                             is UpdateCheckResult.UpdateAvailable -> {
-                                Surface(
-                                    shape = RoundedCornerShape(14.dp),
-                                    color = MaterialTheme.colorScheme.primaryContainer,
+                                Box(
                                     modifier = Modifier
                                         .fillMaxWidth()
+                                        .clip(CircleShape)
+                                        .background(MaterialTheme.colorScheme.primary.copy(alpha = if (tokens.isDark) 0.22f else 0.14f))
                                         .clickable { onOpenReleaseDialog(updateState.release) }
+                                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                                    contentAlignment = Alignment.Center
                                 ) {
                                     Text(
                                         text = "${strings.updateAvailableTitle}: ${updateState.release.tagName} →",
                                         style = MaterialTheme.typography.labelLarge,
-                                        color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                        textAlign = TextAlign.Center,
-                                        modifier = Modifier.padding(12.dp)
+                                        color = MaterialTheme.colorScheme.primary,
+                                        fontWeight = FontWeight.Bold,
+                                        textAlign = TextAlign.Center
                                     )
                                 }
                             }
@@ -732,7 +811,12 @@ fun SettingsScreen(
                             ExpressiveIconBadge(Icons.Rounded.Info)
                             Spacer(Modifier.width(12.dp))
                             Column(modifier = Modifier.weight(1f)) {
-                                Text(strings.openGithubRepo, style = MaterialTheme.typography.titleMedium)
+                                Text(
+                                    strings.openGithubRepo,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                Spacer(Modifier.height(2.dp))
                                 Text(
                                     text = strings.githubPrivacyDesc,
                                     style = MaterialTheme.typography.bodySmall,
@@ -740,11 +824,11 @@ fun SettingsScreen(
                                 )
                             }
                         }
-                        Spacer(Modifier.height(8.dp))
+                        Spacer(Modifier.height(12.dp))
                         OutlinedButton(
                             onClick = { onOpenUrl("https://github.com/${BuildConfig.GITHUB_REPO}") },
-                            shape = RoundedCornerShape(16.dp),
-                            modifier = Modifier.fillMaxWidth()
+                            shape = CircleShape,
+                            modifier = Modifier.fillMaxWidth().height(46.dp)
                         ) {
                             Text("github.com/${BuildConfig.GITHUB_REPO}", fontSize = 12.5.sp, textAlign = TextAlign.Center)
                         }
@@ -757,9 +841,10 @@ fun SettingsScreen(
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     text = "${strings.offlinePrivacyTitle} · v${BuildConfig.VERSION_NAME}",
-                                    style = MaterialTheme.typography.titleMedium
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = MaterialTheme.colorScheme.onSurface
                                 )
-                                Spacer(Modifier.height(2.dp))
+                                Spacer(Modifier.height(4.dp))
                                 Text(
                                     text = strings.offlinePrivacyDesc,
                                     style = MaterialTheme.typography.bodySmall,

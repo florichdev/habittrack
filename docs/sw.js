@@ -1,4 +1,4 @@
-const CACHE_NAME = 'habittrack-pwa-v1.3.0';
+const CACHE_NAME = 'habittrack-pwa-v1.3.1';
 const CORE_ASSETS = [
   './',
   './index.html',
@@ -49,3 +49,4 @@ self.addEventListener('fetch', (event) => {
     })
   );
 });
+

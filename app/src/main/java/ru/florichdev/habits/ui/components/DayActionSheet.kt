@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -11,13 +12,13 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
@@ -31,7 +32,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -80,23 +80,29 @@ fun DayActionSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        contentColor = MaterialTheme.colorScheme.onSurface,
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp, vertical = 8.dp)
-                .padding(bottom = 28.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+                .padding(horizontal = 22.dp, vertical = 10.dp)
+                .padding(bottom = 32.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(text = habit.name, style = MaterialTheme.typography.titleLarge)
+                Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                    Text(
+                        text = habit.name,
+                        style = MaterialTheme.typography.titleLarge,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Spacer(Modifier.height(2.dp))
                     Text(
                         text = dateStr,
                         style = MaterialTheme.typography.bodySmall,
@@ -114,55 +120,46 @@ fun DayActionSheet(
             // 4 core day states
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                FilterChip(
+                LiquidPillChip(
+                    text = strings.statusDone,
                     selected = selectedStatus == DayStatus.DONE,
                     onClick = {
                         selectedStatus = DayStatus.DONE
                         selectedReason = null
                         if (habit.type == HabitType.NUMERIC) valueText = formatNumClean(habit.targetValue)
-                    },
-                    label = { Text(strings.statusDone) }
+                    }
                 )
-                FilterChip(
+                val suffix = habit.minGoalLabel.takeIf { it.isNotBlank() }?.let { " ($it)" }
+                    ?: habit.minTargetValue?.let { " (${formatNumClean(it)})" }
+                    ?: ""
+                LiquidPillChip(
+                    text = "${strings.statusMin}$suffix",
                     selected = selectedStatus == DayStatus.MIN_DONE,
+                    selectedColor = sem.minDone,
                     onClick = {
                         selectedStatus = DayStatus.MIN_DONE
                         selectedReason = null
                         if (habit.type == HabitType.NUMERIC && habit.minTargetValue != null) {
                             valueText = formatNumClean(habit.minTargetValue)
                         }
-                    },
-                    label = {
-                        val suffix = habit.minGoalLabel.takeIf { it.isNotBlank() }?.let { " ($it)" }
-                            ?: habit.minTargetValue?.let { " (${formatNumClean(it)})" }
-                            ?: ""
-                        Text("${strings.statusMin}$suffix")
                     }
                 )
-                FilterChip(
+                LiquidPillChip(
+                    text = strings.statusFrozen,
                     selected = selectedStatus == DayStatus.FROZEN,
+                    selectedColor = sem.frozen,
                     onClick = {
                         selectedStatus = DayStatus.FROZEN
                         selectedReason = null
-                    },
-                    label = {
-                        Text(
-                            strings.statusFrozen,
-                            color = if (selectedStatus == DayStatus.FROZEN) sem.frozen else Color.Unspecified
-                        )
                     }
                 )
-                FilterChip(
+                LiquidPillChip(
+                    text = strings.statusMissed,
                     selected = selectedStatus == DayStatus.MISSED,
-                    onClick = { selectedStatus = DayStatus.MISSED },
-                    label = {
-                        Text(
-                            strings.statusMissed,
-                            color = if (selectedStatus == DayStatus.MISSED) sem.missed else Color.Unspecified
-                        )
-                    }
+                    selectedColor = sem.missed,
+                    onClick = { selectedStatus = DayStatus.MISSED }
                 )
             }
 
@@ -173,27 +170,35 @@ fun DayActionSheet(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    OutlinedButton(onClick = {
-                        val cur = valueText.replace(',', '.').toDoubleOrNull() ?: 0.0
-                        val next = (cur - habit.stepValue).coerceAtLeast(0.0)
-                        valueText = formatNumClean(next)
-                    }) {
-                        Text("-${formatNumClean(habit.stepValue)}")
+                    OutlinedButton(
+                        onClick = {
+                            val cur = valueText.replace(',', '.').toDoubleOrNull() ?: 0.0
+                            val next = (cur - habit.stepValue).coerceAtLeast(0.0)
+                            valueText = formatNumClean(next)
+                        },
+                        shape = CircleShape,
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp)
+                    ) {
+                        Text("-${formatNumClean(habit.stepValue)}", fontWeight = FontWeight.Bold)
                     }
                     OutlinedTextField(
                         value = valueText,
                         onValueChange = { s -> valueText = s.filter { it.isDigit() || it == '.' || it == ',' } },
                         label = { Text("${strings.valueLabel}${if (habit.unit.isNotBlank()) " (${habit.unit})" else ""}") },
                         singleLine = true,
-                        shape = RoundedCornerShape(16.dp),
+                        shape = RoundedCornerShape(18.dp),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                         modifier = Modifier.weight(1f)
                     )
-                    OutlinedButton(onClick = {
-                        val cur = valueText.replace(',', '.').toDoubleOrNull() ?: 0.0
-                        valueText = formatNumClean(cur + habit.stepValue)
-                    }) {
-                        Text("+${formatNumClean(habit.stepValue)}")
+                    OutlinedButton(
+                        onClick = {
+                            val cur = valueText.replace(',', '.').toDoubleOrNull() ?: 0.0
+                            valueText = formatNumClean(cur + habit.stepValue)
+                        },
+                        shape = CircleShape,
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp)
+                    ) {
+                        Text("+${formatNumClean(habit.stepValue)}", fontWeight = FontWeight.Bold)
                     }
                 }
             }
@@ -206,11 +211,13 @@ fun DayActionSheet(
             )
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 skipReasons.forEach { reason ->
-                    FilterChip(
+                    LiquidPillChip(
+                        text = reason,
                         selected = selectedReason == reason,
+                        selectedColor = sem.missed,
                         onClick = {
                             if (selectedReason == reason) {
                                 selectedReason = null
@@ -218,8 +225,7 @@ fun DayActionSheet(
                                 selectedReason = reason
                                 if (selectedStatus != DayStatus.FROZEN) selectedStatus = DayStatus.MISSED
                             }
-                        },
-                        label = { Text(reason) }
+                        }
                     )
                 }
             }
@@ -234,11 +240,12 @@ fun DayActionSheet(
                     onValueChange = { customReasonText = it.take(50) },
                     label = { Text(strings.addCustomReason) },
                     singleLine = true,
-                    shape = RoundedCornerShape(16.dp),
+                    shape = RoundedCornerShape(18.dp),
                     modifier = Modifier.weight(1f)
                 )
                 OutlinedButton(
                     enabled = customReasonText.trim().isNotEmpty(),
+                    shape = CircleShape,
                     onClick = {
                         val r = customReasonText.trim()
                         onAddSkipReason(r)
@@ -247,7 +254,7 @@ fun DayActionSheet(
                         customReasonText = ""
                     }
                 ) {
-                    Text("+")
+                    Text("+", fontWeight = FontWeight.ExtraBold)
                 }
             }
 
@@ -256,7 +263,7 @@ fun DayActionSheet(
                 onValueChange = { noteText = it.take(300) },
                 label = { Text(strings.noteLabel) },
                 maxLines = 3,
-                shape = RoundedCornerShape(16.dp),
+                shape = RoundedCornerShape(18.dp),
                 modifier = Modifier.fillMaxWidth()
             )
 
@@ -276,7 +283,8 @@ fun DayActionSheet(
                         onApply(selectedStatus, parsedVal, selectedReason, noteText.trim())
                         onDismiss()
                     },
-                    shape = RoundedCornerShape(16.dp),
+                    shape = CircleShape,
+                    contentPadding = PaddingValues(horizontal = 22.dp, vertical = 10.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
                 ) {
                     Text(strings.save, fontWeight = FontWeight.Bold)

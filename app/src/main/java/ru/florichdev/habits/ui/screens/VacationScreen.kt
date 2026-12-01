@@ -18,7 +18,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material3.Button
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -38,6 +37,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import ru.florichdev.habits.ui.components.ExpressiveCard
+import ru.florichdev.habits.ui.components.LiquidPillChip
 import ru.florichdev.habits.ui.i18n.LocalStrings
 import ru.florichdev.habits.ui.theme.LocalSemanticColors
 import ru.florichdev.habits.ui.theme.LocalUiTokens
@@ -73,16 +73,21 @@ fun VacationScreen(
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 96.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 116.dp),
         verticalArrangement = Arrangement.spacedBy(tokens.itemGap)
     ) {
         item {
             Column(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                Text(strings.vacationTitle, style = MaterialTheme.typography.headlineMedium, textAlign = TextAlign.Center)
-                Spacer(Modifier.height(4.dp))
+                Text(
+                    strings.vacationTitle,
+                    style = MaterialTheme.typography.headlineMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    textAlign = TextAlign.Center
+                )
+                Spacer(Modifier.height(6.dp))
                 Text(
                     text = strings.vacationSubtitle,
                     style = MaterialTheme.typography.bodySmall,
@@ -95,67 +100,91 @@ fun VacationScreen(
         item {
             ExpressiveCard {
                 FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    FilterChip(
+                    LiquidPillChip(
+                        text = strings.allHabitsScope,
                         selected = selectedHabitId == null,
-                        onClick = { selectedHabitId = null },
-                        label = { Text(strings.allHabitsScope) }
+                        onClick = { selectedHabitId = null }
                     )
                     state.activeHabits.forEach { item ->
-                        FilterChip(
+                        LiquidPillChip(
+                            text = item.habit.name,
                             selected = selectedHabitId == item.habit.id,
-                            onClick = { selectedHabitId = item.habit.id },
-                            label = { Text(item.habit.name) }
+                            onClick = { selectedHabitId = item.habit.id }
                         )
                     }
                 }
 
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(14.dp))
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Text("${strings.pauseStart}: $startFmt", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+                    Text(
+                        "${strings.pauseStart}: $startFmt",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.weight(1f).padding(end = 8.dp)
+                    )
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        OutlinedButton(onClick = { startOffsetDays -= 1 }, shape = CircleShape) { Text("-1") }
-                        OutlinedButton(onClick = { startOffsetDays = 0 }, shape = CircleShape) { Text("0") }
-                        OutlinedButton(onClick = { startOffsetDays += 1 }, shape = CircleShape) { Text("+1") }
+                        OutlinedButton(
+                            onClick = { startOffsetDays -= 1 },
+                            shape = CircleShape,
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp)
+                        ) { Text("-1") }
+                        OutlinedButton(
+                            onClick = { startOffsetDays = 0 },
+                            shape = CircleShape,
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp)
+                        ) { Text("0") }
+                        OutlinedButton(
+                            onClick = { startOffsetDays += 1 },
+                            shape = CircleShape,
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp)
+                        ) { Text("+1") }
                     }
                 }
 
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(12.dp))
                 Text(
                     text = "${strings.pauseDays}: $durationDays ${strings.daysShort} ($startFmt – $endFmt)",
                     style = MaterialTheme.typography.bodySmall,
                     color = sem.frozen,
-                    fontWeight = FontWeight.SemiBold
+                    fontWeight = FontWeight.Bold
                 )
-                Spacer(Modifier.height(6.dp))
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Spacer(Modifier.height(10.dp))
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
                     listOf(1, 3, 5, 7, 14, 21).forEach { d ->
-                        FilterChip(
+                        LiquidPillChip(
+                            text = "$d ${strings.daysShort}",
                             selected = durationDays == d,
                             onClick = { durationDays = d },
-                            label = { Text("$d ${strings.daysShort}") }
+                            contentPadding = PaddingValues(horizontal = 13.dp, vertical = 8.dp)
                         )
                     }
                 }
 
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(14.dp))
                 OutlinedTextField(
                     value = reason,
                     onValueChange = { reason = it.take(60) },
                     label = { Text(strings.pauseReason) },
                     singleLine = true,
-                    shape = RoundedCornerShape(16.dp),
+                    shape = RoundedCornerShape(18.dp),
                     modifier = Modifier.fillMaxWidth()
                 )
 
-                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(16.dp))
                 Button(
                     onClick = {
                         onAddPause(
@@ -167,7 +196,7 @@ fun VacationScreen(
                         reason = ""
                     },
                     shape = CircleShape,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth().height(48.dp)
                 ) {
                     Text(strings.addPause, fontWeight = FontWeight.Bold)
                 }
@@ -180,7 +209,8 @@ fun VacationScreen(
                     text = strings.noPauses,
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = 8.dp, start = 6.dp)
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp)
                 )
             }
         } else {
@@ -194,12 +224,13 @@ fun VacationScreen(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Column(modifier = Modifier.weight(1f)) {
+                        Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
                             Text(
                                 text = "$scopeLabel · ${p.reason}",
                                 style = MaterialTheme.typography.titleMedium,
                                 color = sem.frozen
                             )
+                            Spacer(Modifier.height(3.dp))
                             Text(
                                 text = "$sStr – $eStr",
                                 style = MaterialTheme.typography.bodySmall,

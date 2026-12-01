@@ -157,8 +157,6 @@
             android:label="@string/widget_title">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-                <action android:name="ru.florichdev.habits.ACTION_WIDGET_TOGGLE" />
-                <action android:name="ru.florichdev.habits.ACTION_WIDGET_REFRESH" />
             </intent-filter>
             <meta-data
                 android:name="android.appwidget.provider"
@@ -167,3 +165,4 @@
 
     </application>
 </manifest>
+

@@ -55,10 +55,10 @@ class SettingsStore(private val context: Context) {
         UserSettings(
             themeMode = migratedTheme,
             amoledBlack = prefs[Keys.AMOLED] ?: defaultAmoled,
-            dynamicColor = prefs[Keys.DYNAMIC_COLOR] ?: true,
+            dynamicColor = prefs[Keys.DYNAMIC_COLOR] ?: false,
             accentPreset = enumPref(prefs[Keys.ACCENT], AccentPreset.EMERALD),
             customAccentArgb = prefs[Keys.CUSTOM_ACCENT],
-            glassIntensity = (prefs[Keys.GLASS_INTENSITY] ?: 0.55f).coerceIn(0f, 1f),
+            glassIntensity = (prefs[Keys.GLASS_INTENSITY] ?: 0.60f).coerceIn(0f, 1f),
             uiScale = enumPref(prefs[Keys.UI_SCALE], UiScale.NORMAL),
             cornerStyle = enumPref(prefs[Keys.CORNER_STYLE], CornerStyle.EXPRESSIVE),
             cardDensity = enumPref(prefs[Keys.CARD_DENSITY], CardDensity.COMFORTABLE),

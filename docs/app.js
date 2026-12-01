@@ -2013,10 +2013,10 @@
     document.querySelector('[data-i18n="addHabit"]').textContent = tr.addHabit;
 
     const tabs = [
-      ['TODAY', '✓', tr.tabToday],
-      ['STATS', '◔', tr.tabStats],
-      ['VACATION', '❄', tr.tabVacation],
-      ['SETTINGS', '⚙', tr.tabSettings]
+      ['TODAY', '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.5"/><path d="M8.5 12.2l2.4 2.5 4.8-5.1"/></svg>', tr.tabToday],
+      ['STATS', '<svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><rect x="3.5" y="12.5" width="4.5" height="8" rx="2.25"/><rect x="9.75" y="4.5" width="4.5" height="16" rx="2.25"/><rect x="16" y="8.5" width="4.5" height="12" rx="2.25"/></svg>', tr.tabStats],
+      ['VACATION', '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="12" y1="3" x2="12" y2="21"/><line x1="4.2" y1="7.5" x2="19.8" y2="16.5"/><line x1="19.8" y1="7.5" x2="4.2" y2="16.5"/><circle cx="12" cy="12" r="2" fill="currentColor" stroke="none"/></svg>', tr.tabVacation],
+      ['SETTINGS', '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09c-.66 0-1.25.4-1.51 1z"/></svg>', tr.tabSettings]
     ];
 
     const sNav = document.getElementById('sidebarNav');
@@ -2025,13 +2025,15 @@
     tabs.forEach(([id, ico, lbl]) => {
       const sb = document.createElement('button');
       sb.type = 'button'; sb.className = 'nav-item' + (activeTab === id && !detailHabitId ? ' active' : '');
-      sb.innerHTML = `<span style="font-size:16px;">${ico}</span><span>${lbl}</span>`;
+      sb.innerHTML = `<span style="display:inline-flex;align-items:center;">${ico}</span><span>${lbl}</span>`;
       sb.onclick = () => { activeTab = id; detailHabitId = null; render(); };
       sNav.appendChild(sb);
 
       const bb = document.createElement('button');
       bb.type = 'button'; bb.className = 'bnav-btn' + (activeTab === id && !detailHabitId ? ' active' : '');
-      bb.innerHTML = `<span style="font-size:17px;line-height:1;">${ico}</span><span>${lbl}</span>`;
+      bb.setAttribute('aria-label', lbl);
+      bb.title = lbl;
+      bb.innerHTML = ico;
       bb.onclick = () => { activeTab = id; detailHabitId = null; render(); };
       bNav.appendChild(bb);
     });
@@ -2087,3 +2089,4 @@
 
   render();
 })();
+

@@ -4,7 +4,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -28,6 +27,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import ru.florichdev.habits.ui.components.ExpressiveCard
 import ru.florichdev.habits.ui.components.MetricPill
@@ -49,20 +49,21 @@ fun StatsOverviewScreen(
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 96.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 116.dp),
         verticalArrangement = Arrangement.spacedBy(tokens.itemGap)
     ) {
         item {
             Text(
                 text = strings.overallOverview,
                 style = MaterialTheme.typography.headlineMedium,
+                color = MaterialTheme.colorScheme.onSurface,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)
             )
         }
 
         item {
-            Row(modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 MetricPill(
                     label = strings.avgStrength,
                     value = "${g.avgScore}%",
@@ -83,7 +84,7 @@ fun StatsOverviewScreen(
         }
 
         item {
-            Row(modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 MetricPill(label = strings.rate7, value = "${g.rate7}%", modifier = Modifier.weight(1f))
                 MetricPill(label = strings.rate30, value = "${g.rate30}%", modifier = Modifier.weight(1f))
                 MetricPill(label = strings.rate90, value = "${g.rate90}%", modifier = Modifier.weight(1f))
@@ -92,16 +93,24 @@ fun StatsOverviewScreen(
 
         item {
             ExpressiveCard {
-                Text(strings.weekdayChartTitle, style = MaterialTheme.typography.titleMedium)
-                Spacer(Modifier.height(14.dp))
+                Text(
+                    strings.weekdayChartTitle,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Spacer(Modifier.height(16.dp))
                 WeekdayBarChart(rates = g.weekdayRates, accentColor = MaterialTheme.colorScheme.primary)
             }
         }
 
         item {
             ExpressiveCard {
-                Text(strings.skipReasonsChartTitle, style = MaterialTheme.typography.titleMedium)
-                Spacer(Modifier.height(8.dp))
+                Text(
+                    strings.skipReasonsChartTitle,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Spacer(Modifier.height(10.dp))
                 if (g.topSkipReasons.isEmpty()) {
                     Text(
                         text = strings.noSkipReasons,
@@ -113,11 +122,20 @@ fun StatsOverviewScreen(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(vertical = 4.dp),
+                                .padding(vertical = 5.dp),
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            Text(reason, style = MaterialTheme.typography.bodyMedium)
-                            Text("${cnt}×", style = MaterialTheme.typography.labelLarge, color = sem.missed)
+                            Text(
+                                reason,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                "${cnt}×",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = sem.missed,
+                                fontWeight = FontWeight.Bold
+                            )
                         }
                     }
                 }
@@ -130,26 +148,29 @@ fun StatsOverviewScreen(
             val unit = if (item.stats.streak.inWeeks) strings.weeksShort else strings.daysShort
             ExpressiveCard(modifier = Modifier.clickable { onOpenHabitDetail(item.habit.id) }) {
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                    Box(modifier = Modifier.size(12.dp).clip(CircleShape).background(accent))
-                    Spacer(Modifier.width(10.dp))
+                    Box(modifier = Modifier.size(11.dp).clip(CircleShape).background(accent))
+                    Spacer(Modifier.width(12.dp))
                     Text(
                         text = item.habit.name,
                         style = MaterialTheme.typography.titleMedium,
-                        modifier = Modifier.weight(1f)
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f).padding(end = 10.dp)
                     )
                     Text(
                         text = "${item.stats.habitScorePercent}% · ${item.stats.streak.current} $unit",
                         style = MaterialTheme.typography.labelLarge,
                         color = accent,
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.ExtraBold
                     )
                 }
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(12.dp))
                 LinearProgressIndicator(
                     progress = { item.stats.habitScorePercent / 100f },
                     color = accent,
                     trackColor = sem.emptyCell,
-                    modifier = Modifier.fillMaxWidth().height(7.dp).clip(CircleShape)
+                    modifier = Modifier.fillMaxWidth().height(8.dp).clip(CircleShape)
                 )
             }
         }

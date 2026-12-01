@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -41,6 +42,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ru.florichdev.habits.domain.logic.ScheduleEvaluator
@@ -52,6 +54,7 @@ import ru.florichdev.habits.ui.components.ExpressiveCard
 import ru.florichdev.habits.ui.components.MetricPill
 import ru.florichdev.habits.ui.components.WeekdayBarChart
 import ru.florichdev.habits.ui.components.YearHeatmapView
+import ru.florichdev.habits.ui.components.liquidGlassSurface
 import ru.florichdev.habits.ui.i18n.LocalStrings
 import ru.florichdev.habits.ui.theme.LocalSemanticColors
 import ru.florichdev.habits.ui.theme.LocalUiTokens
@@ -88,23 +91,58 @@ fun HabitDetailScreen(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 8.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically
+                .padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            IconButton(onClick = onBack) {
-                Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = null)
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .liquidGlassSurface(shape = CircleShape, baseColor = sem.cardSurface)
+                    .clickable(onClick = onBack),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    Icons.AutoMirrored.Rounded.ArrowBack,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurface
+                )
             }
             Text(
                 text = item.habit.name,
                 style = MaterialTheme.typography.titleLarge,
-                modifier = Modifier.weight(1f),
-                maxLines = 1
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.weight(1f).padding(horizontal = 4.dp),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
-            IconButton(onClick = onEdit) {
-                Icon(Icons.Rounded.Edit, contentDescription = strings.editHabit)
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .liquidGlassSurface(shape = CircleShape, baseColor = sem.cardSurface)
+                    .clickable(onClick = onEdit),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    Icons.Rounded.Edit,
+                    contentDescription = strings.editHabit,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(20.dp)
+                )
             }
-            IconButton(onClick = { showDeleteDialog = true }) {
-                Icon(Icons.Rounded.Delete, contentDescription = strings.delete, tint = sem.missed)
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .liquidGlassSurface(shape = CircleShape, baseColor = sem.cardSurface)
+                    .clickable { showDeleteDialog = true },
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    Icons.Rounded.Delete,
+                    contentDescription = strings.delete,
+                    tint = sem.missed,
+                    modifier = Modifier.size(20.dp)
+                )
             }
         }
 
@@ -113,10 +151,10 @@ fun HabitDetailScreen(
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 16.dp)
-                .padding(bottom = 36.dp),
+                .padding(bottom = 44.dp),
             verticalArrangement = Arrangement.spacedBy(tokens.itemGap)
         ) {
-            Row(modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 MetricPill(
                     label = strings.strengthLabel,
                     value = "${item.stats.habitScorePercent}%",
@@ -135,13 +173,13 @@ fun HabitDetailScreen(
                 )
             }
 
-            Row(modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 MetricPill(label = strings.rate7, value = "${item.stats.rate7Days}%", modifier = Modifier.weight(1f))
                 MetricPill(label = strings.rate30, value = "${item.stats.rate30Days}%", modifier = Modifier.weight(1f))
                 MetricPill(label = strings.rate90, value = "${item.stats.rate90Days}%", modifier = Modifier.weight(1f))
             }
 
-            Row(modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 MetricPill(label = strings.totalDone, value = "${item.stats.totalDone}", valueColor = sem.done, modifier = Modifier.weight(1f))
                 MetricPill(label = strings.totalMin, value = "${item.stats.totalMinDone}", valueColor = sem.minDone, modifier = Modifier.weight(1f))
                 MetricPill(label = strings.totalFrozen, value = "${item.stats.totalFrozen}", valueColor = sem.frozen, modifier = Modifier.weight(1f))
@@ -155,17 +193,19 @@ fun HabitDetailScreen(
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     IconButton(onClick = { displayedMonth = displayedMonth.minusMonths(1) }) {
-                        Icon(Icons.AutoMirrored.Rounded.KeyboardArrowLeft, contentDescription = null)
+                        Icon(Icons.AutoMirrored.Rounded.KeyboardArrowLeft, contentDescription = null, tint = MaterialTheme.colorScheme.onSurface)
                     }
                     Text(
                         text = "${strings.monthNames[displayedMonth.monthValue - 1]} ${displayedMonth.year}",
-                        style = MaterialTheme.typography.titleMedium
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurface
                     )
                     IconButton(onClick = { displayedMonth = displayedMonth.plusMonths(1) }) {
-                        Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = null)
+                        Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurface)
                     }
                 }
 
+                Spacer(Modifier.height(6.dp))
                 Row(modifier = Modifier.fillMaxWidth()) {
                     strings.weekdayShorts.forEach { wd ->
                         Text(
@@ -173,12 +213,12 @@ fun HabitDetailScreen(
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             textAlign = TextAlign.Center,
-                            fontWeight = FontWeight.SemiBold,
+                            fontWeight = FontWeight.Bold,
                             modifier = Modifier.weight(1f)
                         )
                     }
                 }
-                Spacer(Modifier.height(6.dp))
+                Spacer(Modifier.height(8.dp))
 
                 val firstDay = displayedMonth.atDay(1)
                 val leadBlanks = firstDay.dayOfWeek.value - 1
@@ -187,9 +227,9 @@ fun HabitDetailScreen(
                 val rows = (totalCells + 6) / 7
                 val todayEp = today.toEpochDay()
 
-                Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     for (r in 0 until rows) {
-                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             for (c in 0..6) {
                                 val cellIdx = r * 7 + c
                                 val dayNum = cellIdx - leadBlanks + 1
@@ -208,6 +248,7 @@ fun HabitDetailScreen(
                                         DayStatus.DONE -> contrastingOnColor(accent)
                                         DayStatus.MIN_DONE -> sem.minDone
                                         DayStatus.FROZEN -> sem.frozen
+                                        DayStatus.MISSED -> sem.missed
                                         else -> MaterialTheme.colorScheme.onSurface
                                     }
                                     Box(
@@ -227,7 +268,7 @@ fun HabitDetailScreen(
                                         Text(
                                             text = dayNum.toString(),
                                             fontSize = (12f * tokens.scale).sp,
-                                            fontWeight = if (st == DayStatus.DONE || ep == todayEp) FontWeight.Bold else FontWeight.Medium,
+                                            fontWeight = if (st == DayStatus.DONE || ep == todayEp) FontWeight.Bold else FontWeight.SemiBold,
                                             color = if (ep > todayEp) MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f) else txtColor
                                         )
                                     }
@@ -241,8 +282,12 @@ fun HabitDetailScreen(
             }
 
             ExpressiveCard {
-                Text(strings.viewYear, style = MaterialTheme.typography.titleMedium)
-                Spacer(Modifier.height(10.dp))
+                Text(
+                    strings.viewYear,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Spacer(Modifier.height(12.dp))
                 YearHeatmapView(
                     habit = item.habit,
                     entriesByDay = item.entriesByDay,
@@ -253,14 +298,22 @@ fun HabitDetailScreen(
             }
 
             ExpressiveCard {
-                Text(strings.weekdayChartTitle, style = MaterialTheme.typography.titleMedium)
-                Spacer(Modifier.height(12.dp))
+                Text(
+                    strings.weekdayChartTitle,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Spacer(Modifier.height(14.dp))
                 WeekdayBarChart(rates = item.stats.weekdayRates, accentColor = accent)
             }
 
             ExpressiveCard {
-                Text(strings.skipReasonsChartTitle, style = MaterialTheme.typography.titleMedium)
-                Spacer(Modifier.height(8.dp))
+                Text(
+                    strings.skipReasonsChartTitle,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Spacer(Modifier.height(10.dp))
                 if (item.stats.skipReasons.isEmpty()) {
                     Text(
                         text = strings.noSkipReasons,
@@ -272,14 +325,19 @@ fun HabitDetailScreen(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(vertical = 4.dp),
+                                .padding(vertical = 5.dp),
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            Text(reason, style = MaterialTheme.typography.bodyMedium)
+                            Text(
+                                reason,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
                             Text(
                                 text = "${count}×",
                                 style = MaterialTheme.typography.labelLarge,
-                                color = sem.missed
+                                color = sem.missed,
+                                fontWeight = FontWeight.Bold
                             )
                         }
                     }
@@ -289,9 +347,9 @@ fun HabitDetailScreen(
             OutlinedButton(
                 onClick = onArchive,
                 shape = CircleShape,
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth().height(48.dp)
             ) {
-                Text(strings.archive)
+                Text(strings.archive, fontWeight = FontWeight.SemiBold)
             }
         }
     }
@@ -317,6 +375,10 @@ fun HabitDetailScreen(
     if (showDeleteDialog) {
         AlertDialog(
             onDismissRequest = { showDeleteDialog = false },
+            shape = RoundedCornerShape(28.dp),
+            containerColor = MaterialTheme.colorScheme.surfaceContainer,
+            titleContentColor = MaterialTheme.colorScheme.onSurface,
+            textContentColor = MaterialTheme.colorScheme.onSurface,
             title = { Text(strings.confirmDeleteTitle) },
             text = { Text(strings.confirmDeleteMsg) },
             confirmButton = {

@@ -96,6 +96,14 @@ class HabitsViewModel(
     private val selectedCategoryFlow = MutableStateFlow<String?>(null)
     private val weekOffsetFlow = MutableStateFlow(0)
     private val refreshTickFlow = MutableStateFlow(0)
+    private val liveGlassOverrideFlow = MutableStateFlow<Float?>(null)
+
+    private val effectiveSettingsFlow = combine(
+        settingsStore.settingsFlow,
+        liveGlassOverrideFlow
+    ) { saved, liveGlass ->
+        if (liveGlass != null) saved.copy(glassIntensity = liveGlass) else saved
+    }
 
     private val _updateState = MutableStateFlow<UpdateCheckResult>(UpdateCheckResult.Idle)
     val updateState: StateFlow<UpdateCheckResult> = _updateState.asStateFlow()
@@ -116,7 +124,7 @@ class HabitsViewModel(
         repo.entriesFlow,
         repo.pausesFlow,
         repo.skipReasonsFlow,
-        settingsStore.settingsFlow,
+        effectiveSettingsFlow,
         selectedCategoryFlow,
         weekOffsetFlow,
         refreshTickFlow
@@ -258,7 +266,20 @@ class HabitsViewModel(
     fun setDynamicColor(enabled: Boolean) = viewModelScope.launch { settingsStore.setDynamicColor(enabled) }
     fun setAccentPreset(preset: AccentPreset) = viewModelScope.launch { settingsStore.setAccentPreset(preset) }
     fun setCustomAccent(argb: Long?) = viewModelScope.launch { settingsStore.setCustomAccentArgb(argb) }
-    fun setGlassIntensity(intensity: Float) = viewModelScope.launch { settingsStore.setGlassIntensity(intensity) }
+    fun previewGlassIntensity(intensity: Float) {
+        liveGlassOverrideFlow.value = intensity.coerceIn(0f, 1f)
+    }
+
+    fun commitGlassIntensity(intensity: Float) {
+        val clamped = intensity.coerceIn(0f, 1f)
+        liveGlassOverrideFlow.value = clamped
+        viewModelScope.launch {
+            settingsStore.setGlassIntensity(clamped)
+            liveGlassOverrideFlow.value = null
+        }
+    }
+
+    fun setGlassIntensity(intensity: Float) = commitGlassIntensity(intensity)
     fun setUiScale(scale: UiScale) = viewModelScope.launch { settingsStore.setUiScale(scale) }
     fun setCornerStyle(style: CornerStyle) = viewModelScope.launch { settingsStore.setCornerStyle(style) }
     fun setCardDensity(density: CardDensity) = viewModelScope.launch { settingsStore.setCardDensity(density) }

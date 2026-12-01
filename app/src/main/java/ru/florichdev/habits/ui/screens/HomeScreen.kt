@@ -30,14 +30,13 @@ import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -45,6 +44,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -54,7 +54,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import ru.florichdev.habits.data.update.GitHubReleaseInfo
 import ru.florichdev.habits.data.update.UpdateCheckResult
 import ru.florichdev.habits.domain.model.AppLanguage
@@ -70,8 +69,10 @@ import ru.florichdev.habits.ui.components.ExpressiveCard
 import ru.florichdev.habits.ui.components.ExpressiveGroupPos
 import ru.florichdev.habits.ui.components.ExpressiveSectionHeader
 import ru.florichdev.habits.ui.components.HabitDayBubble
+import ru.florichdev.habits.ui.components.LiquidPillChip
 import ru.florichdev.habits.ui.components.YearHeatmapView
 import ru.florichdev.habits.ui.components.formatNumClean
+import ru.florichdev.habits.ui.components.liquidGlassSurface
 import ru.florichdev.habits.ui.i18n.LocalStrings
 import ru.florichdev.habits.ui.i18n.timeOfDayLabel
 import ru.florichdev.habits.ui.theme.LocalSemanticColors
@@ -103,6 +104,7 @@ fun HomeScreen(
 ) {
     val strings = LocalStrings.current
     val tokens = LocalUiTokens.current
+    val sem = LocalSemanticColors.current
     val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
 
@@ -146,13 +148,13 @@ fun HomeScreen(
         } else {
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 96.dp),
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 116.dp),
                 verticalArrangement = Arrangement.spacedBy(tokens.itemGap)
             ) {
-                // Hero Summary Card
+                // Hero Summary Card (matches iOS/PC Web App Liquid Glass hierarchy)
                 item(key = "hero") {
                     ExpressiveCard(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        containerColor = sem.cardSurface,
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         Text(
@@ -161,7 +163,7 @@ fun HomeScreen(
                             color = MaterialTheme.colorScheme.onSurface,
                             textAlign = TextAlign.Center
                         )
-                        Spacer(Modifier.height(2.dp))
+                        Spacer(Modifier.height(4.dp))
                         Text(
                             text = "$heroDateStr · $sysDateStr",
                             style = MaterialTheme.typography.bodySmall,
@@ -169,41 +171,39 @@ fun HomeScreen(
                             textAlign = TextAlign.Center
                         )
 
-                        Spacer(Modifier.height(10.dp))
+                        Spacer(Modifier.height(14.dp))
 
                         Row(
                             horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
+                            LiquidPillChip(
+                                text = strings.viewWeek,
+                                selected = state.settings.homeViewMode == HomeViewMode.WEEK,
+                                onClick = {
+                                    if (state.settings.homeViewMode != HomeViewMode.WEEK) onToggleViewMode()
+                                },
+                                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
+                            )
+                            LiquidPillChip(
+                                text = strings.viewYear,
+                                selected = state.settings.homeViewMode == HomeViewMode.YEAR_HEATMAP,
+                                onClick = {
+                                    if (state.settings.homeViewMode != HomeViewMode.YEAR_HEATMAP) onToggleViewMode()
+                                },
+                                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
+                            )
                             if (state.activeHabits.size > 1) {
-                                FilterChip(
+                                LiquidPillChip(
+                                    text = if (reorderMode) strings.reorderDone else strings.reorderMode,
                                     selected = reorderMode,
                                     onClick = { reorderMode = !reorderMode },
-                                    label = {
-                                        Text(
-                                            if (reorderMode) strings.reorderDone else strings.reorderMode,
-                                            fontSize = 12.sp,
-                                            maxLines = 1,
-                                            softWrap = false
-                                        )
-                                    }
+                                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)
                                 )
                             }
-                            FilterChip(
-                                selected = state.settings.homeViewMode == HomeViewMode.YEAR_HEATMAP,
-                                onClick = onToggleViewMode,
-                                label = {
-                                    Text(
-                                        if (state.settings.homeViewMode == HomeViewMode.WEEK) strings.viewYear else strings.viewWeek,
-                                        fontSize = 12.sp,
-                                        maxLines = 1,
-                                        softWrap = false
-                                    )
-                                }
-                            )
                         }
 
-                        Spacer(Modifier.height(12.dp))
+                        Spacer(Modifier.height(16.dp))
 
                         val totalToday = state.globalStats.scheduledToday.coerceAtLeast(1)
                         val progress = (state.globalStats.doneToday.toFloat() / totalToday.toFloat()).coerceIn(0f, 1f)
@@ -217,24 +217,25 @@ fun HomeScreen(
                                 style = MaterialTheme.typography.labelLarge,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
-                            Surface(
-                                shape = CircleShape,
-                                color = MaterialTheme.colorScheme.primaryContainer
+                            Box(
+                                modifier = Modifier
+                                    .clip(CircleShape)
+                                    .background(MaterialTheme.colorScheme.primary.copy(alpha = if (tokens.isDark) 0.20f else 0.14f))
+                                    .padding(horizontal = 12.dp, vertical = 4.dp)
                             ) {
                                 Text(
                                     text = "${state.globalStats.doneToday} / ${state.globalStats.scheduledToday}",
                                     style = MaterialTheme.typography.labelLarge,
-                                    color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
+                                    color = MaterialTheme.colorScheme.primary,
+                                    fontWeight = FontWeight.ExtraBold
                                 )
                             }
                         }
-                        Spacer(Modifier.height(8.dp))
+                        Spacer(Modifier.height(9.dp))
                         LinearProgressIndicator(
                             progress = { progress },
                             color = MaterialTheme.colorScheme.primary,
-                            trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                            trackColor = sem.emptyCell,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(8.dp)
@@ -243,47 +244,42 @@ fun HomeScreen(
                     }
                 }
 
-                // GitHub Release Update Banner (github flavor only)
+                // GitHub Release Update Banner
                 if (updateState is UpdateCheckResult.UpdateAvailable) {
                     item(key = "update_banner") {
-                        Surface(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(tokens.cardRadius))
-                                .clickable { onOpenReleaseDialog(updateState.release) },
-                            shape = RoundedCornerShape(tokens.cardRadius),
-                            color = MaterialTheme.colorScheme.primaryContainer
+                        ExpressiveCard(
+                            borderAccent = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.clickable { onOpenReleaseDialog(updateState.release) }
                         ) {
                             Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                                modifier = Modifier.fillMaxWidth(),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.SpaceBetween
                             ) {
-                                Column(modifier = Modifier.weight(1f)) {
+                                Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
                                     Text(
                                         text = "${strings.updateAvailableTitle}: ${updateState.release.tagName}",
                                         style = MaterialTheme.typography.titleSmall,
-                                        color = MaterialTheme.colorScheme.onPrimaryContainer
+                                        color = MaterialTheme.colorScheme.primary
                                     )
+                                    Spacer(Modifier.height(2.dp))
                                     Text(
                                         text = strings.updateOpenGithub,
                                         style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 }
                                 Icon(
                                     imageVector = Icons.Rounded.Refresh,
                                     contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.onPrimaryContainer
+                                    tint = MaterialTheme.colorScheme.primary
                                 )
                             }
                         }
                     }
                 }
 
-                // Category Filter Chips
+                // Category Filter Pills
                 if (state.categories.isNotEmpty()) {
                     item(key = "categories") {
                         Row(
@@ -292,16 +288,16 @@ fun HomeScreen(
                                 .horizontalScroll(rememberScrollState()),
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            FilterChip(
+                            LiquidPillChip(
+                                text = strings.allCategories,
                                 selected = state.selectedCategory == null,
-                                onClick = { onSelectCategory(null) },
-                                label = { Text(strings.allCategories) }
+                                onClick = { onSelectCategory(null) }
                             )
                             state.categories.forEach { cat ->
-                                FilterChip(
+                                LiquidPillChip(
+                                    text = cat,
                                     selected = state.selectedCategory == cat,
-                                    onClick = { onSelectCategory(if (state.selectedCategory == cat) null else cat) },
-                                    label = { Text(cat) }
+                                    onClick = { onSelectCategory(if (state.selectedCategory == cat) null else cat) }
                                 )
                             }
                         }
@@ -320,14 +316,24 @@ fun HomeScreen(
                 // CIS Monday–Sunday Calendar Week Navigator + Aligned Weekday Header
                 if (state.settings.homeViewMode == HomeViewMode.WEEK) {
                     item(key = "week_nav") {
-                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.SpaceBetween
                             ) {
-                                IconButton(onClick = onPreviousWeek, modifier = Modifier.size(34.dp)) {
-                                    Icon(Icons.AutoMirrored.Rounded.KeyboardArrowLeft, contentDescription = null)
+                                Box(
+                                    modifier = Modifier
+                                        .size(38.dp)
+                                        .liquidGlassSurface(shape = CircleShape, baseColor = sem.cardSurface)
+                                        .clickable(onClick = onPreviousWeek),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        Icons.AutoMirrored.Rounded.KeyboardArrowLeft,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.onSurface
+                                    )
                                 }
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
@@ -335,30 +341,39 @@ fun HomeScreen(
                                 ) {
                                     Text(
                                         text = DateFormatting.formatWeekRange(state.displayedWeekMonday, state.settings.language),
-                                        style = MaterialTheme.typography.labelLarge,
+                                        style = MaterialTheme.typography.titleSmall,
                                         color = MaterialTheme.colorScheme.onSurface
                                     )
                                     if (state.weekOffset < 0) {
-                                        Surface(
-                                            shape = CircleShape,
-                                            color = MaterialTheme.colorScheme.primaryContainer,
-                                            modifier = Modifier.clickable(onClick = onResetWeek)
+                                        Box(
+                                            modifier = Modifier
+                                                .clip(CircleShape)
+                                                .background(MaterialTheme.colorScheme.primary.copy(alpha = if (tokens.isDark) 0.22f else 0.14f))
+                                                .clickable(onClick = onResetWeek)
+                                                .padding(horizontal = 11.dp, vertical = 4.dp)
                                         ) {
                                             Text(
                                                 text = strings.returnToday,
                                                 style = MaterialTheme.typography.labelSmall,
-                                                color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp)
+                                                color = MaterialTheme.colorScheme.primary,
+                                                fontWeight = FontWeight.Bold
                                             )
                                         }
                                     }
                                 }
-                                IconButton(
-                                    onClick = onNextWeek,
-                                    enabled = state.weekOffset < 0,
-                                    modifier = Modifier.size(34.dp)
+                                Box(
+                                    modifier = Modifier
+                                        .size(38.dp)
+                                        .alpha(if (state.weekOffset < 0) 1f else 0.38f)
+                                        .liquidGlassSurface(shape = CircleShape, baseColor = sem.cardSurface)
+                                        .clickable(enabled = state.weekOffset < 0, onClick = onNextWeek),
+                                    contentAlignment = Alignment.Center
                                 ) {
-                                    Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = null)
+                                    Icon(
+                                        Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.onSurface
+                                    )
                                 }
                             }
 
@@ -377,7 +392,7 @@ fun HomeScreen(
                             textAlign = TextAlign.Center,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 8.dp)
+                                .padding(horizontal = 12.dp, vertical = 2.dp)
                         )
                     }
                 }
@@ -442,8 +457,8 @@ private fun WeekDaysHeaderRow(days: List<LocalDate>, today: LocalDate) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = tokens.cardPadding),
-        horizontalArrangement = Arrangement.SpaceBetween
+            .padding(horizontal = tokens.cardHorizontalPadding),
+        horizontalArrangement = Arrangement.spacedBy(6.dp)
     ) {
         days.forEach { d ->
             val isToday = d == today
@@ -451,30 +466,38 @@ private fun WeekDaysHeaderRow(days: List<LocalDate>, today: LocalDate) {
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 modifier = Modifier
-                    .width(tokens.bubbleSize)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(if (isToday) MaterialTheme.colorScheme.primaryContainer else Color.Transparent)
-                    .padding(vertical = 3.dp)
+                    .weight(1f)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(
+                        if (isToday) MaterialTheme.colorScheme.primary.copy(alpha = if (tokens.isDark) 0.22f else 0.14f)
+                        else Color.Transparent
+                    )
+                    .padding(vertical = 5.dp)
             ) {
                 Text(
                     text = strings.weekdayShorts[d.dayOfWeek.value - 1],
                     style = MaterialTheme.typography.labelSmall,
                     color = when {
-                        isToday -> MaterialTheme.colorScheme.onPrimaryContainer
-                        isFuture -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
+                        isToday -> MaterialTheme.colorScheme.primary
+                        isFuture -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f)
                         else -> MaterialTheme.colorScheme.onSurfaceVariant
                     },
-                    fontWeight = if (isToday) FontWeight.ExtraBold else FontWeight.SemiBold
+                    fontWeight = if (isToday) FontWeight.ExtraBold else FontWeight.SemiBold,
+                    maxLines = 1,
+                    softWrap = false
                 )
+                Spacer(Modifier.height(1.dp))
                 Text(
                     text = d.dayOfMonth.toString(),
                     style = MaterialTheme.typography.labelSmall,
                     color = when {
-                        isToday -> MaterialTheme.colorScheme.onPrimaryContainer
-                        isFuture -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
+                        isToday -> MaterialTheme.colorScheme.primary
+                        isFuture -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f)
                         else -> MaterialTheme.colorScheme.onSurface
                     },
-                    fontWeight = if (isToday) FontWeight.Bold else FontWeight.Medium
+                    fontWeight = if (isToday) FontWeight.ExtraBold else FontWeight.SemiBold,
+                    maxLines = 1,
+                    softWrap = false
                 )
             }
         }
@@ -496,6 +519,8 @@ private fun HabitHomeCard(
     onMoveDown: () -> Unit
 ) {
     val strings = LocalStrings.current
+    val tokens = LocalUiTokens.current
+    val sem = LocalSemanticColors.current
     val accent = Color(item.habit.colorArgb)
     val todayEpoch = today.toEpochDay()
 
@@ -506,7 +531,7 @@ private fun HabitHomeCard(
         ) {
             Box(
                 modifier = Modifier
-                    .size(12.dp)
+                    .size(11.dp)
                     .clip(CircleShape)
                     .background(accent)
             )
@@ -516,13 +541,16 @@ private fun HabitHomeCard(
                 modifier = Modifier
                     .weight(1f)
                     .clickable(onClick = onOpenDetail)
+                    .padding(end = 8.dp)
             ) {
                 Text(
                     text = item.habit.name,
                     style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
+                Spacer(Modifier.height(2.dp))
                 val targetDesc = buildString {
                     if (item.habit.type == HabitType.NUMERIC) {
                         val prefix = if (item.habit.goalType == GoalType.AT_MOST) "${strings.limitPrefix} " else ""
@@ -555,36 +583,34 @@ private fun HabitHomeCard(
                 }
             } else {
                 if (item.habit.type == HabitType.NUMERIC) {
-                    Surface(
-                        shape = CircleShape,
-                        color = accent.copy(alpha = 0.18f),
+                    Box(
                         modifier = Modifier
                             .clip(CircleShape)
+                            .background(accent.copy(alpha = if (tokens.isDark) 0.22f else 0.15f))
                             .clickable(onClick = onQuickNumericStep)
+                            .padding(horizontal = 12.dp, vertical = 6.dp)
                     ) {
                         Text(
                             text = "+${formatNumClean(item.habit.stepValue)}",
                             color = accent,
                             style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.ExtraBold,
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                            fontWeight = FontWeight.ExtraBold
                         )
                     }
-                    Spacer(Modifier.width(8.dp))
+                    Spacer(Modifier.width(7.dp))
                 }
-                Surface(
-                    shape = CircleShape,
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                Box(
                     modifier = Modifier
                         .clip(CircleShape)
+                        .background(sem.emptyCell)
                         .clickable(onClick = onOpenDetail)
+                        .padding(horizontal = 11.dp, vertical = 6.dp)
                 ) {
                     Text(
                         text = "${item.stats.habitScorePercent}%",
                         style = MaterialTheme.typography.labelMedium,
                         color = accent,
-                        fontWeight = FontWeight.ExtraBold,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                        fontWeight = FontWeight.ExtraBold
                     )
                 }
             }
@@ -595,7 +621,7 @@ private fun HabitHomeCard(
         if (viewMode == HomeViewMode.WEEK) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 item.weekCells.forEach { cell ->
                     val numStr = if (item.habit.type == HabitType.NUMERIC && cell.value > 0.0) {
@@ -607,6 +633,7 @@ private fun HabitHomeCard(
                         isScheduled = cell.scheduled,
                         isToday = cell.epochDay == todayEpoch,
                         isFuture = cell.isFuture,
+                        modifier = Modifier.weight(1f),
                         numericText = numStr,
                         onTap = { onTapDay(cell.epochDay) },
                         onLongTap = { onLongTapDay(cell.epochDay) }
@@ -632,31 +659,35 @@ private fun ProgressionBannerCard(
     onDismiss: () -> Unit
 ) {
     val strings = LocalStrings.current
-    ExpressiveCard(containerColor = MaterialTheme.colorScheme.primaryContainer) {
+    ExpressiveCard(borderAccent = MaterialTheme.colorScheme.primary) {
         Text(
             text = "${strings.progressionBannerTitle} · ${suggestion.habitName}",
             style = MaterialTheme.typography.titleSmall,
-            color = MaterialTheme.colorScheme.onPrimaryContainer
+            color = MaterialTheme.colorScheme.primary
         )
-        Spacer(Modifier.height(4.dp))
+        Spacer(Modifier.height(5.dp))
         Text(
             text = "${suggestion.completedSinceBaseline}× → ${formatNumClean(suggestion.currentTarget)} → ${formatNumClean(suggestion.suggestedTarget)} ${suggestion.unit}".trim(),
             style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onPrimaryContainer,
-            fontWeight = FontWeight.SemiBold
+            color = MaterialTheme.colorScheme.onSurface,
+            fontWeight = FontWeight.Bold
         )
-        Spacer(Modifier.height(10.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Spacer(Modifier.height(12.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Button(
                 onClick = onAccept,
                 shape = CircleShape,
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
+                contentPadding = PaddingValues(horizontal = 18.dp, vertical = 8.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
             ) {
                 Text(strings.progressionAccept, fontWeight = FontWeight.Bold)
             }
-            TextButton(onClick = onDismiss) {
-                Text(strings.progressionDismiss, color = MaterialTheme.colorScheme.onPrimaryContainer)
+            OutlinedButton(
+                onClick = onDismiss,
+                shape = CircleShape,
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
+            ) {
+                Text(strings.progressionDismiss, color = MaterialTheme.colorScheme.onSurface)
             }
         }
     }
@@ -671,10 +702,11 @@ private fun EmptyHomeState(
     onCreateTemplate: (Int, Boolean) -> Unit
 ) {
     val strings = LocalStrings.current
+    val sem = LocalSemanticColors.current
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 24.dp, bottom = 96.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 22.dp, bottom = 116.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         item {
@@ -694,14 +726,18 @@ private fun EmptyHomeState(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Spacer(Modifier.height(20.dp))
-                ExpressiveCard(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh) {
+                ExpressiveCard(
+                    containerColor = sem.cardSurface,
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
                     Text(
                         text = strings.emptyTitle,
                         style = MaterialTheme.typography.titleLarge,
+                        color = MaterialTheme.colorScheme.onSurface,
                         modifier = Modifier.fillMaxWidth(),
                         textAlign = TextAlign.Center
                     )
-                    Spacer(Modifier.height(6.dp))
+                    Spacer(Modifier.height(8.dp))
                     Text(
                         text = strings.emptySubtitle,
                         style = MaterialTheme.typography.bodyMedium,
@@ -709,7 +745,7 @@ private fun EmptyHomeState(
                         textAlign = TextAlign.Center,
                         modifier = Modifier.fillMaxWidth()
                     )
-                    Spacer(Modifier.height(16.dp))
+                    Spacer(Modifier.height(18.dp))
                     Button(
                         onClick = onCreateHabit,
                         shape = CircleShape,
@@ -726,14 +762,13 @@ private fun EmptyHomeState(
         }
 
         item {
-            Spacer(Modifier.height(4.dp))
             ExpressiveSectionHeader(
                 text = strings.quickTemplates,
                 modifier = Modifier.fillMaxWidth()
             )
         }
 
-        // Universal open-source examples (NO push-ups!)
+        // Universal open-source examples
         val labels = if (isEn) {
             listOf(
                 "Drink water (2000 ml / min 1000)",
@@ -750,7 +785,7 @@ private fun EmptyHomeState(
             )
         }
         item {
-            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 labels.forEachIndexed { idx, lbl ->
                     val pos = when {
                         labels.size == 1 -> ExpressiveGroupPos.SINGLE
@@ -758,24 +793,26 @@ private fun EmptyHomeState(
                         idx == labels.lastIndex -> ExpressiveGroupPos.BOTTOM
                         else -> ExpressiveGroupPos.MIDDLE
                     }
-                    ExpressiveCard(position = pos, padding = 14.dp) {
+                    ExpressiveCard(
+                        position = pos,
+                        modifier = Modifier.clickable { onCreateTemplate(idx, isEn) }
+                    ) {
                         Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable { onCreateTemplate(idx, isEn) },
+                            modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
                             Text(
                                 text = lbl,
                                 style = MaterialTheme.typography.bodyMedium,
-                                fontWeight = FontWeight.Medium,
-                                modifier = Modifier.weight(1f)
+                                color = MaterialTheme.colorScheme.onSurface,
+                                fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier.weight(1f).padding(end = 12.dp)
                             )
                             FilledTonalButton(
                                 onClick = { onCreateTemplate(idx, isEn) },
                                 shape = CircleShape,
-                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp)
+                                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)
                             ) {
                                 Text("+", fontWeight = FontWeight.ExtraBold)
                             }

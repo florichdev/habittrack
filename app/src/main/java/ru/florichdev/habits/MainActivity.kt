@@ -1,6 +1,7 @@
 package ru.florichdev.habits
 
 import android.Manifest
+import android.app.Activity
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
@@ -13,32 +14,33 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.DateRange
-import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.FloatingActionButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -46,6 +48,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -54,13 +57,21 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -70,6 +81,9 @@ import ru.florichdev.habits.domain.logic.BackupSerializer
 import ru.florichdev.habits.domain.model.AppIconStyle
 import ru.florichdev.habits.domain.model.Habit
 import ru.florichdev.habits.ui.components.FormattedReleaseNotes
+import ru.florichdev.habits.ui.components.TabStatsIcon
+import ru.florichdev.habits.ui.components.TabTodayIcon
+import ru.florichdev.habits.ui.components.TabVacationIcon
 import ru.florichdev.habits.ui.components.formatCisReleaseDate
 import ru.florichdev.habits.ui.components.liquidGlassSurface
 import ru.florichdev.habits.ui.i18n.LocalStrings
@@ -125,6 +139,7 @@ private fun HabitTrackRoot(viewModel: HabitsViewModel) {
     val updateState by viewModel.updateState.collectAsStateWithLifecycle()
     val strings = remember(state.settings.language) { resolveStrings(state.settings.language) }
     val context = LocalContext.current
+    val view = LocalView.current
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
 
@@ -276,75 +291,55 @@ private fun HabitTrackRoot(viewModel: HabitsViewModel) {
     CompositionLocalProvider(LocalStrings provides strings) {
         HabitTrackTheme(settings = state.settings) {
             val tokens = LocalUiTokens.current
+
+            // Sync Android system status & navigation bar icon contrast with active Light/Dark theme
+            SideEffect {
+                val window = (view.context as? Activity)?.window ?: return@SideEffect
+                val controller = WindowCompat.getInsetsController(window, view)
+                controller.isAppearanceLightStatusBars = !tokens.isDark
+                controller.isAppearanceLightNavigationBars = !tokens.isDark
+            }
+
             Box(modifier = Modifier.fillMaxSize()) {
                 // Ambient Liquid Glass Aurora Background
                 LiquidGlassBackdrop()
 
                 Scaffold(
                     containerColor = Color.Transparent,
+                    contentColor = MaterialTheme.colorScheme.onBackground,
                     snackbarHost = { SnackbarHost(snackbarHostState) },
                     floatingActionButton = {
                         if (overlay == OverlayRoute.None && currentTab == BottomTab.TODAY) {
                             FloatingActionButton(
                                 onClick = { overlay = OverlayRoute.Editor(null, null) },
                                 shape = RoundedCornerShape(20.dp),
-                                containerColor = MaterialTheme.colorScheme.primaryContainer,
-                                contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+                                containerColor = MaterialTheme.colorScheme.primary,
+                                contentColor = MaterialTheme.colorScheme.onPrimary,
+                                elevation = FloatingActionButtonDefaults.elevation(
+                                    defaultElevation = 8.dp,
+                                    pressedElevation = 12.dp
+                                ),
+                                modifier = Modifier
+                                    .border(
+                                        width = 1.dp,
+                                        color = Color.White.copy(alpha = 0.35f),
+                                        shape = RoundedCornerShape(20.dp)
+                                    )
                             ) {
-                                Icon(Icons.Rounded.Add, contentDescription = strings.addHabit)
+                                Icon(
+                                    Icons.Rounded.Add,
+                                    contentDescription = strings.addHabit,
+                                    modifier = Modifier.size(26.dp)
+                                )
                             }
                         }
                     },
                     bottomBar = {
                         if (overlay == OverlayRoute.None) {
-                            val isGlass = tokens.glassIntensity > 0.01f
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .navigationBarsPadding()
-                                    .padding(
-                                        horizontal = if (isGlass) 14.dp else 0.dp,
-                                        vertical = if (isGlass) 8.dp else 0.dp
-                                    )
-                            ) {
-                                NavigationBar(
-                                    containerColor = if (isGlass) Color.Transparent else MaterialTheme.colorScheme.surfaceContainer,
-                                    tonalElevation = 0.dp,
-                                    modifier = if (isGlass) {
-                                        Modifier.liquidGlassSurface(
-                                            shape = RoundedCornerShape(28.dp),
-                                            baseColor = MaterialTheme.colorScheme.surfaceContainer
-                                        )
-                                    } else {
-                                        Modifier
-                                    }
-                                ) {
-                                    NavigationBarItem(
-                                        selected = currentTab == BottomTab.TODAY,
-                                        onClick = { navigateTab(BottomTab.TODAY) },
-                                        icon = { Icon(Icons.Rounded.CheckCircle, contentDescription = null) },
-                                        label = { Text(strings.tabToday, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) }
-                                    )
-                                    NavigationBarItem(
-                                        selected = currentTab == BottomTab.STATS,
-                                        onClick = { navigateTab(BottomTab.STATS) },
-                                        icon = { Icon(Icons.Rounded.Info, contentDescription = null) },
-                                        label = { Text(strings.tabStats, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) }
-                                    )
-                                    NavigationBarItem(
-                                        selected = currentTab == BottomTab.VACATION,
-                                        onClick = { navigateTab(BottomTab.VACATION) },
-                                        icon = { Icon(Icons.Rounded.DateRange, contentDescription = null) },
-                                        label = { Text(strings.tabVacation, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) }
-                                    )
-                                    NavigationBarItem(
-                                        selected = currentTab == BottomTab.SETTINGS,
-                                        onClick = { navigateTab(BottomTab.SETTINGS) },
-                                        icon = { Icon(Icons.Rounded.Settings, contentDescription = null) },
-                                        label = { Text(strings.tabSettings, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) }
-                                    )
-                                }
-                            }
+                            FloatingGlassBottomBar(
+                                currentTab = currentTab,
+                                onSelectTab = ::navigateTab
+                            )
                         }
                     }
                 ) { innerPadding ->
@@ -444,7 +439,8 @@ private fun HabitTrackRoot(viewModel: HabitsViewModel) {
                                         onSetDynamicColor = viewModel::setDynamicColor,
                                         onSetAccentPreset = viewModel::setAccentPreset,
                                         onSetCustomAccent = viewModel::setCustomAccent,
-                                        onSetGlassIntensity = viewModel::setGlassIntensity,
+                                        onPreviewGlassIntensity = viewModel::previewGlassIntensity,
+                                        onCommitGlassIntensity = viewModel::commitGlassIntensity,
                                         onSetUiScale = viewModel::setUiScale,
                                         onSetCornerStyle = viewModel::setCornerStyle,
                                         onSetCardDensity = viewModel::setCardDensity,
@@ -478,6 +474,9 @@ private fun HabitTrackRoot(viewModel: HabitsViewModel) {
                     AlertDialog(
                         onDismissRequest = { releaseDialogInfo = null },
                         shape = RoundedCornerShape(28.dp),
+                        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                        titleContentColor = MaterialTheme.colorScheme.onSurface,
+                        textContentColor = MaterialTheme.colorScheme.onSurface,
                         title = {
                             Text(
                                 text = "${strings.updateAvailableTitle}: ${rel.tagName}",
@@ -559,6 +558,9 @@ private fun HabitTrackRoot(viewModel: HabitsViewModel) {
                     AlertDialog(
                         onDismissRequest = { pendingIconStyle = null },
                         shape = RoundedCornerShape(28.dp),
+                        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                        titleContentColor = MaterialTheme.colorScheme.onSurface,
+                        textContentColor = MaterialTheme.colorScheme.onSurface,
                         title = {
                             Text(
                                 text = strings.iconApplyTitle,
@@ -581,7 +583,6 @@ private fun HabitTrackRoot(viewModel: HabitsViewModel) {
                                 onClick = {
                                     pendingIconStyle = null
                                     scope.launch {
-                                        // Wait for DataStore write BEFORE PackageManager refreshes launcher component
                                         viewModel.setAppIconStyleImmediate(targetIcon)
                                         AppIconManager.applyIcon(context, targetIcon)
                                     }
@@ -596,6 +597,94 @@ private fun HabitTrackRoot(viewModel: HabitsViewModel) {
                             }
                         }
                     )
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Floating icon-only Liquid Glass pill navigation bar.
+ * Keeps strictly constant layout geometry across glassIntensity 0%..100% so sliding
+ * the Liquid Glass transparency control never causes jumps, clipping, or double insets.
+ */
+@Composable
+private fun FloatingGlassBottomBar(
+    currentTab: BottomTab,
+    onSelectTab: (BottomTab) -> Unit
+) {
+    val strings = LocalStrings.current
+    val tokens = LocalUiTokens.current
+    val cs = MaterialTheme.colorScheme
+    val haptic = LocalHapticFeedback.current
+
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .navigationBarsPadding()
+            .padding(horizontal = 24.dp, vertical = 10.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(62.dp)
+                .shadow(
+                    elevation = if (tokens.isDark) 14.dp else 10.dp,
+                    shape = CircleShape,
+                    clip = false,
+                    ambientColor = Color.Black.copy(alpha = if (tokens.isDark) 0.45f else 0.14f),
+                    spotColor = Color.Black.copy(alpha = if (tokens.isDark) 0.45f else 0.14f)
+                )
+                .liquidGlassSurface(
+                    shape = CircleShape,
+                    baseColor = cs.surfaceContainer
+                )
+                .padding(horizontal = 8.dp, vertical = 7.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            val items = listOf(
+                BottomTab.TODAY to strings.tabToday,
+                BottomTab.STATS to strings.tabStats,
+                BottomTab.VACATION to strings.tabVacation,
+                BottomTab.SETTINGS to strings.tabSettings
+            )
+            items.forEach { (tab, desc) ->
+                val selected = currentTab == tab
+                val activeBg = if (selected) {
+                    cs.primary.copy(alpha = if (tokens.isDark) 0.22f else 0.16f)
+                } else {
+                    Color.Transparent
+                }
+                val iconTint = if (selected) cs.primary else cs.onSurfaceVariant
+
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(48.dp)
+                        .clip(CircleShape)
+                        .background(activeBg)
+                        .semantics { contentDescription = desc }
+                        .clickable(role = Role.Tab) {
+                            if (!selected) {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                onSelectTab(tab)
+                            }
+                        },
+                    contentAlignment = Alignment.Center
+                ) {
+                    when (tab) {
+                        BottomTab.TODAY -> TabTodayIcon(tint = iconTint, selected = selected)
+                        BottomTab.STATS -> TabStatsIcon(tint = iconTint, selected = selected)
+                        BottomTab.VACATION -> TabVacationIcon(tint = iconTint, selected = selected)
+                        BottomTab.SETTINGS -> Icon(
+                            imageVector = Icons.Rounded.Settings,
+                            contentDescription = null,
+                            tint = iconTint,
+                            modifier = Modifier.size(24.dp)
+                        )
+                    }
                 }
             }
         }

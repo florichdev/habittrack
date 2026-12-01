@@ -27,15 +27,15 @@ enum class UiScale(val factor: Float) {
 }
 
 enum class CornerStyle(val cardDp: Int, val innerDp: Int, val bubbleDp: Int) {
-    SHARP(14, 4, 9),
-    EXPRESSIVE(24, 6, 12),
-    PILL(30, 8, 16)
+    SHARP(16, 6, 10),
+    EXPRESSIVE(24, 8, 12),
+    PILL(30, 10, 15)
 }
 
 enum class CardDensity(val padDp: Int, val gapDp: Int) {
-    COMPACT(12, 8),
-    COMFORTABLE(16, 12),
-    SPACIOUS(20, 16)
+    COMPACT(14, 10),
+    COMFORTABLE(18, 14),
+    SPACIOUS(22, 18)
 }
 
 enum class AppIconStyle(val aliasSuffix: String) {
@@ -135,10 +135,10 @@ data class HabitStats(
 data class UserSettings(
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val amoledBlack: Boolean = false,
-    val dynamicColor: Boolean = true,
+    val dynamicColor: Boolean = false,
     val accentPreset: AccentPreset = AccentPreset.EMERALD,
     val customAccentArgb: Long? = null,
-    val glassIntensity: Float = 0.55f,
+    val glassIntensity: Float = 0.60f,
     val uiScale: UiScale = UiScale.NORMAL,
     val cornerStyle: CornerStyle = CornerStyle.EXPRESSIVE,
     val cardDensity: CardDensity = CardDensity.COMFORTABLE,
