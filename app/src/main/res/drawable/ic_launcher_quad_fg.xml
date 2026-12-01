@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Google 2026 4-color expressive habit ring -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#4285F4"
+        android:strokeWidth="7.5"
+        android:strokeLineCap="round"
+        android:pathData="M54,27 A27,27 0 0,1 80.5,48" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#34A853"
+        android:strokeWidth="7.5"
+        android:strokeLineCap="round"
+        android:pathData="M79.5,63 A27,27 0 0,1 54,81" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FBBC05"
+        android:strokeWidth="7.5"
+        android:strokeLineCap="round"
+        android:pathData="M45,79.5 A27,27 0 0,1 27,54" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#EA4335"
+        android:strokeWidth="7.5"
+        android:strokeLineCap="round"
+        android:pathData="M28.5,45 A27,27 0 0,1 45,28.5" />
+    <!-- Bold slate checkmark -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#1E293B"
+        android:strokeWidth="7.2"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M41.5,55 L50.5,64 L68.5,44.5" />
+</vector>
+

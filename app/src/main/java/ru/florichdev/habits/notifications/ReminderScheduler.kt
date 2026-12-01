@@ -1,0 +1,63 @@
+package ru.florichdev.habits.notifications
+
+import android.app.AlarmManager
+import android.app.PendingIntent
+import android.content.Context
+import android.content.Intent
+import ru.florichdev.habits.domain.model.Habit
+import java.util.Calendar
+
+object ReminderScheduler {
+
+    const val CHANNEL_ID = "habit_reminders_v1"
+    const val EXTRA_HABIT_ID = "extra_habit_id"
+    const val EXTRA_EPOCH_DAY = "extra_epoch_day"
+    const val EXTRA_ACTION_STATUS = "extra_action_status"
+
+    fun schedule(context: Context, habit: Habit) {
+        val hour = habit.reminderHour ?: return
+        val minute = habit.reminderMinute ?: return
+        if (habit.archived) {
+            cancel(context, habit.id)
+            return
+        }
+
+        val now = Calendar.getInstance()
+        val next = Calendar.getInstance().apply {
+            set(Calendar.HOUR_OF_DAY, hour.coerceIn(0, 23))
+            set(Calendar.MINUTE, minute.coerceIn(0, 59))
+            set(Calendar.SECOND, 0)
+            set(Calendar.MILLISECOND, 0)
+            if (timeInMillis <= now.timeInMillis + 5_000L) {
+                add(Calendar.DAY_OF_YEAR, 1)
+            }
+        }
+
+        val am = context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
+        val pi = reminderPendingIntent(context, habit.id)
+        try {
+            am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, next.timeInMillis, pi)
+        } catch (_: SecurityException) {
+            am.set(AlarmManager.RTC_WAKEUP, next.timeInMillis, pi)
+        }
+    }
+
+    fun cancel(context: Context, habitId: Long) {
+        val am = context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
+        am.cancel(reminderPendingIntent(context, habitId))
+    }
+
+    private fun reminderPendingIntent(context: Context, habitId: Long): PendingIntent {
+        val intent = Intent(context, ReminderReceiver::class.java).apply {
+            putExtra(EXTRA_HABIT_ID, habitId)
+        }
+        val reqCode = (habitId.toInt() and 0x7FFFFFFF)
+        return PendingIntent.getBroadcast(
+            context,
+            reqCode,
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+    }
+}
+

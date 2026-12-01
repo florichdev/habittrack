@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="widget_surface">#12171A</color>
+    <color name="widget_row_surface">#1C2429</color>
+    <color name="widget_pill_bg">#113D39</color>
+    <color name="widget_pill_text">#5EEAD4</color>
+    <color name="widget_title_text">#F1F5F9</color>
+    <color name="widget_subtitle_text">#94A3B8</color>
+    <color name="widget_done_accent">#2DD4BF</color>
+    <color name="widget_min_accent">#F59E0B</color>
+    <color name="widget_frozen_accent">#38BDF8</color>
+    <color name="widget_idle_icon">#64748B</color>
+</resources>
+

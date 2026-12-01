@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">HabitTrack</string>
+    <string name="widget_title">Today\'s Habits</string>
+    <string name="widget_desc">One-tap home-screen habit check-off widget</string>
+    <string name="widget_empty">No habits for today — tap to add</string>
+    <string name="notif_channel_name">Habit Reminders</string>
+    <string name="notif_channel_desc">Local reminders for your scheduled habits</string>
+    <string name="notif_action_done">Done</string>
+    <string name="notif_action_min">Minimum</string>
+    <string name="notif_default_text">Time to check in</string>
+</resources>

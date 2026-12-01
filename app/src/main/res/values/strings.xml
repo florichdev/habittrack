@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Трекер привычек</string>
+    <string name="widget_title">Привычки на сегодня</string>
+    <string name="widget_desc">Быстрая отметка привычек на рабочем столе в 1 нажатие</string>
+    <string name="widget_empty">На сегодня привычек нет — нажмите, чтобы добавить</string>
+    <string name="notif_channel_name">Напоминания о привычках</string>
+    <string name="notif_channel_desc">Локальные напоминания о выполнении привычек</string>
+    <string name="notif_action_done">Выполнено</string>
+    <string name="notif_action_min">Минимум</string>
+    <string name="notif_default_text">Пора отметить привычку</string>
+</resources>
