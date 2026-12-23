@@ -16,8 +16,8 @@ android {
         applicationId = "ru.florichdev.habits"
         minSdk = 26
         targetSdk = 36
-        versionCode = 7
-        versionName = "1.3.2"
+        versionCode = 8
+        versionName = "1.4.0"
 
         buildConfigField("String", "GITHUB_REPO", "\"florichdev/habittrack\"")
         buildConfigField("boolean", "ENABLE_UPDATER", (!isOfflineOnly).toString())
