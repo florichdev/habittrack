@@ -18,9 +18,17 @@ class NotificationActionReceiver : BroadcastReceiver() {
 
     override fun onReceive(context: Context, intent: Intent) {
         val habitId = intent.getLongExtra(ReminderScheduler.EXTRA_HABIT_ID, -1L)
+        if (habitId <= 0L) return
+
+        if (intent.getBooleanExtra(ReminderScheduler.EXTRA_ACTION_SNOOZE, false)) {
+            NotificationManagerCompat.from(context).cancel(habitId.toInt())
+            ReminderScheduler.scheduleSnooze(context, habitId, delayMinutes = 30)
+            return
+        }
+
         val epochDay = intent.getLongExtra(ReminderScheduler.EXTRA_EPOCH_DAY, -1L)
         val statusName = intent.getStringExtra(ReminderScheduler.EXTRA_ACTION_STATUS) ?: return
-        if (habitId <= 0L || epochDay <= 0L) return
+        if (epochDay <= 0L) return
 
         val status = runCatching { DayStatus.valueOf(statusName) }.getOrNull() ?: return
         NotificationManagerCompat.from(context).cancel(habitId.toInt())

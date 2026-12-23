@@ -30,6 +30,7 @@ object BackupSerializer {
             habitsArr.put(JSONObject().apply {
                 put("id", h.id)
                 put("name", h.name)
+                if (h.description.isNotBlank()) put("description", h.description)
                 put("type", h.type.name)
                 put("goalType", h.goalType.name)
                 put("targetValue", h.targetValue)
@@ -106,6 +107,7 @@ object BackupSerializer {
                 Habit(
                     id = o.optLong("id", 0L),
                     name = name,
+                    description = o.optString("description", "").trim().take(200),
                     type = enumOrDefault(o.optString("type"), HabitType.BOOLEAN),
                     goalType = enumOrDefault(o.optString("goalType"), GoalType.AT_LEAST),
                     targetValue = o.optDouble("targetValue", 1.0).takeIf { it.isFinite() && it >= 0.0 } ?: 1.0,

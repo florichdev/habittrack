@@ -322,6 +322,107 @@ class HabitRepository(
         }
     }
 
+    /**
+     * Non-destructive JSON merge: matches existing habits by normalized (name, type),
+     * adds new habits, merges entries keeping richer status/notes, and unions pauses & skip reasons.
+     */
+    suspend fun mergeJson(raw: String): Result<Int> = withContext(Dispatchers.IO) {
+        val parsed = BackupSerializer.fromJson(raw).getOrElse { return@withContext Result.failure(it) }
+        runCatching {
+            db.withTransaction {
+                val existingHabits = db.habitDao().getAll().map { it.toDomain() }
+                val existingByKey = existingHabits.associateBy {
+                    it.name.trim().lowercase() to it.type
+                }.toMutableMap()
+                var nextSortOrder = (existingHabits.maxOfOrNull { it.sortOrder } ?: -1) + 1
+
+                val idMap = mutableMapOf<Long, Long>()
+                for (incoming in parsed.habits) {
+                    val key = incoming.name.trim().lowercase() to incoming.type
+                    val match = existingByKey[key]
+                    if (match != null) {
+                        if (incoming.id >= 0L && !idMap.containsKey(incoming.id)) {
+                            idMap[incoming.id] = match.id
+                        }
+                        if (match.description.isBlank() && incoming.description.isNotBlank()) {
+                            db.habitDao().update(match.copy(description = incoming.description).toEntity())
+                        }
+                        if (incoming.createdEpochDay < match.createdEpochDay) {
+                            db.habitDao().updateCreatedEpochDay(match.id, incoming.createdEpochDay)
+                        }
+                    } else {
+                        val newId = db.habitDao().insert(
+                            incoming.copy(id = 0L, sortOrder = nextSortOrder++).toEntity()
+                        )
+                        if (incoming.id >= 0L && !idMap.containsKey(incoming.id)) {
+                            idMap[incoming.id] = newId
+                        }
+                        existingByKey[key] = incoming.copy(id = newId)
+                    }
+                }
+
+                val existingEntries = db.entryDao().getAll()
+                    .associateBy { it.habitId to it.epochDay }
+                for (e in parsed.entries) {
+                    val mappedId = idMap[e.habitId] ?: continue
+                    val local = existingEntries[mappedId to e.epochDay]?.toDomain()
+                    if (local == null) {
+                        db.entryDao().upsert(e.copy(id = 0L, habitId = mappedId).toEntity())
+                    } else {
+                        val localRank = statusMergeRank(local.status)
+                        val incRank = statusMergeRank(e.status)
+                        val preferIncoming = incRank > localRank ||
+                            (incRank == localRank && e.value > local.value)
+                        val winner = if (preferIncoming) e else local
+                        val mergedNote = local.note.ifBlank { e.note }
+                        val mergedReason = local.skipReason ?: e.skipReason
+                        if (winner !== local || mergedNote != local.note || mergedReason != local.skipReason) {
+                            db.entryDao().upsert(
+                                local.copy(
+                                    status = winner.status,
+                                    value = winner.value,
+                                    targetSnapshot = winner.targetSnapshot,
+                                    minTargetSnapshot = winner.minTargetSnapshot ?: local.minTargetSnapshot,
+                                    skipReason = mergedReason,
+                                    note = mergedNote
+                                ).toEntity()
+                            )
+                        }
+                    }
+                }
+
+                val existingPauses = db.pauseDao().getAll()
+                    .map { Triple(it.habitId, it.startEpochDay, it.endEpochDay) }
+                    .toHashSet()
+                for (p in parsed.pauses) {
+                    val mappedId = p.habitId?.let { idMap[it] }
+                    if (p.habitId == null || mappedId != null) {
+                        val key = Triple(mappedId, p.startEpochDay, p.endEpochDay)
+                        if (existingPauses.add(key)) {
+                            db.pauseDao().insert(p.copy(id = 0L, habitId = mappedId).toEntity())
+                        }
+                    }
+                }
+
+                parsed.skipReasons.forEach { r ->
+                    db.skipReasonDao().insert(SkipReasonEntity(label = r))
+                }
+            }
+
+            rescheduleAllReminders()
+            HabitWidgetReceiver.requestUpdate(context)
+            parsed.habits.size
+        }
+    }
+
+    private fun statusMergeRank(status: DayStatus): Int = when (status) {
+        DayStatus.DONE -> 4
+        DayStatus.MIN_DONE -> 3
+        DayStatus.FROZEN -> 2
+        DayStatus.MISSED -> 1
+        DayStatus.NONE -> 0
+    }
+
     suspend fun rescheduleAllReminders() {
         val active = getActiveHabits()
         active.forEach { h ->

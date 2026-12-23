@@ -86,6 +86,7 @@ fun HabitEditorScreen(
     val isEdit = initialHabit != null
 
     var name by remember { mutableStateOf(initialHabit?.name ?: "") }
+    var description by remember { mutableStateOf(initialHabit?.description ?: "") }
     var type by remember { mutableStateOf(initialHabit?.type ?: HabitType.BOOLEAN) }
     var goalType by remember { mutableStateOf(initialHabit?.goalType ?: GoalType.AT_LEAST) }
     var targetText by remember { mutableStateOf(formatNumClean(initialHabit?.targetValue ?: 10.0)) }
@@ -208,6 +209,7 @@ fun HabitEditorScreen(
                     val targetChanged = isEdit && base.targetValue != parsedTarget
                     val result = base.copy(
                         name = name.trim().take(100),
+                        description = description.trim().take(200),
                         type = type,
                         goalType = goalType,
                         targetValue = parsedTarget,
@@ -242,13 +244,23 @@ fun HabitEditorScreen(
                 .padding(bottom = 48.dp),
             verticalArrangement = Arrangement.spacedBy(tokens.itemGap)
         ) {
-            // Card 1: Name, Type, Goal & Mini-goal
+            // Card 1: Name, Description, Type, Goal & Mini-goal
             ExpressiveCard {
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it.take(100) },
                     label = { Text(strings.habitName) },
                     singleLine = true,
+                    shape = RoundedCornerShape(18.dp),
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Spacer(Modifier.height(10.dp))
+                val isEnDesc = strings.appTitle == "HabitTrack"
+                OutlinedTextField(
+                    value = description,
+                    onValueChange = { description = it.take(200) },
+                    label = { Text(if (isEnDesc) "Note / rule (optional)" else "Правило или заметка (опционально)") },
+                    maxLines = 2,
                     shape = RoundedCornerShape(18.dp),
                     modifier = Modifier.fillMaxWidth()
                 )

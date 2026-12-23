@@ -1,9 +1,14 @@
-const CACHE_NAME = 'habittrack-pwa-v1.3.3';
+const CACHE_NAME = 'habittrack-pwa-v1.4.0';
 const CORE_ASSETS = [
   './',
   './index.html',
   './styles.css',
-  './app.js',
+  './js/i18n.js',
+  './js/domain.js',
+  './js/storage.js',
+  './js/modals.js',
+  './js/views.js',
+  './js/main.js',
   './manifest.json',
   './icon.png',
   './apple-touch-icon.png',

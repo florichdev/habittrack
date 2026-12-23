@@ -13,6 +13,8 @@ object ReminderScheduler {
     const val EXTRA_HABIT_ID = "extra_habit_id"
     const val EXTRA_EPOCH_DAY = "extra_epoch_day"
     const val EXTRA_ACTION_STATUS = "extra_action_status"
+    const val EXTRA_ACTION_SNOOZE = "extra_action_snooze"
+    const val EXTRA_ONE_SHOT_SNOOZE = "extra_one_shot_snooze"
 
     fun schedule(context: Context, habit: Habit, forceNextDay: Boolean = false) {
         val hour = habit.reminderHour ?: return
@@ -46,6 +48,27 @@ object ReminderScheduler {
     fun cancel(context: Context, habitId: Long) {
         val am = context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
         am.cancel(reminderPendingIntent(context, habitId))
+    }
+
+    fun scheduleSnooze(context: Context, habitId: Long, delayMinutes: Int = 30) {
+        val am = context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
+        val triggerAt = System.currentTimeMillis() + delayMinutes * 60_000L
+        val intent = Intent(context, ReminderReceiver::class.java).apply {
+            putExtra(EXTRA_HABIT_ID, habitId)
+            putExtra(EXTRA_ONE_SHOT_SNOOZE, true)
+        }
+        val reqCode = 300_000 + (habitId.toInt() and 0xFFFF)
+        val pi = PendingIntent.getBroadcast(
+            context,
+            reqCode,
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        try {
+            am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pi)
+        } catch (_: SecurityException) {
+            am.set(AlarmManager.RTC_WAKEUP, triggerAt, pi)
+        }
     }
 
     private fun reminderPendingIntent(context: Context, habitId: Long): PendingIntent {

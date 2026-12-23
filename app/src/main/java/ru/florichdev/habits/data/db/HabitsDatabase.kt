@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 
 @Database(
@@ -13,7 +14,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         PauseEntity::class,
         SkipReasonEntity::class
     ],
-    version = 1,
+    version = 2,
     exportSchema = true
 )
 abstract class HabitsDatabase : RoomDatabase() {
@@ -25,12 +26,19 @@ abstract class HabitsDatabase : RoomDatabase() {
     companion object {
         const val DB_NAME = "habitflow_v1.db"
 
+        val MIGRATION_1_2 = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE habits ADD COLUMN description TEXT NOT NULL DEFAULT ''")
+            }
+        }
+
         fun create(context: Context): HabitsDatabase {
             return Room.databaseBuilder(
                 context.applicationContext,
                 HabitsDatabase::class.java,
                 DB_NAME
-            ).addCallback(object : Callback() {
+            ).addMigrations(MIGRATION_1_2)
+                .addCallback(object : Callback() {
                 override fun onCreate(db: SupportSQLiteDatabase) {
                     super.onCreate(db)
                     val isRuSys = java.util.Locale.getDefault().language in setOf("ru", "uk", "be", "kk")

@@ -16,8 +16,8 @@ jobs:
           node-version: '22'
       - name: Check JS syntax
         run: |
-          node --check docs/app.js
           node --check docs/sw.js
+          for f in docs/js/*.js; do node --check "$f"; done
       - name: Validate manifest.json
         run: node -e "JSON.parse(require('fs').readFileSync('docs/manifest.json','utf8'))"
       - name: Run PWA domain parity tests

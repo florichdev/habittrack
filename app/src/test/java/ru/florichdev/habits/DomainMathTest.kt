@@ -572,5 +572,40 @@ class DomainMathTest {
         assertEquals(0, restored.entries.size)
         assertEquals("a b", BackupSerializer.csvEscape("a\rb"))
     }
+
+    @Test
+    fun backupSerializer_descriptionRoundTripAndV1Compatibility() {
+        val longDesc = "x".repeat(250)
+        val habit = Habit(
+            id = 30L,
+            name = "Stretch",
+            description = "10 min mobility before sleep",
+            createdEpochDay = 20600L
+        )
+        val json = BackupSerializer.toJson(listOf(habit), emptyList(), emptyList(), emptyList())
+        val restored = BackupSerializer.fromJson(json).getOrThrow()
+        assertEquals(1, restored.habits.size)
+        assertEquals("10 min mobility before sleep", restored.habits.first().description)
+
+        val legacyV1 = """{"schemaVersion":1,"habits":[{"id":31,"name":"Legacy","createdEpochDay":20600},{"id":32,"name":"Long","description":"$longDesc","createdEpochDay":20600}]}"""
+        val parsed = BackupSerializer.fromJson(legacyV1).getOrThrow()
+        assertEquals("", parsed.habits[0].description)
+        assertEquals(200, parsed.habits[1].description.length)
+    }
+
+    @Test
+    fun statsAggregator_skipReasonTopDaysIdentifiesDominantWeekday() {
+        val monday = LocalDate.of(2026, 6, 1) // DayOfWeek.MONDAY (index 0)
+        val habit = Habit(id = 40L, name = "Run", createdEpochDay = monday.toEpochDay())
+        val entries = listOf(
+            HabitEntry(habitId = 40L, epochDay = monday.plusDays(4).toEpochDay(), status = DayStatus.MISSED, skipReason = "Устал"), // Fri = 4
+            HabitEntry(habitId = 40L, epochDay = monday.plusDays(11).toEpochDay(), status = DayStatus.MISSED, skipReason = "Устал"), // Fri = 4
+            HabitEntry(habitId = 40L, epochDay = monday.plusDays(2).toEpochDay(), status = DayStatus.MISSED, skipReason = "Устал"), // Wed = 2
+            HabitEntry(habitId = 40L, epochDay = monday.plusDays(0).toEpochDay(), status = DayStatus.MISSED, skipReason = "Забыл") // Mon = 0
+        )
+        val stats = StatsAggregator.computeHabitStats(habit, entries, emptyList(), monday.plusDays(14))
+        assertEquals(4, stats.skipReasonTopDays["Устал"])
+        assertEquals(0, stats.skipReasonTopDays["Забыл"])
+    }
 }
 

@@ -33,6 +33,7 @@ object StatsAggregator {
         var totalMin = 0
         val frozenDays = hashSetOf<Long>()
         val reasonCounts = linkedMapOf<String, Int>()
+        val reasonWeekdays = linkedMapOf<String, IntArray>()
         val todayEpoch = today.toEpochDay()
         val earliestEntry = byDay.keys.minOrNull()
         val startEpoch = minOf(habit.createdEpochDay, earliestEntry ?: habit.createdEpochDay)
@@ -47,6 +48,9 @@ object StatsAggregator {
             val r = e.skipReason?.trim()
             if (!r.isNullOrEmpty()) {
                 reasonCounts[r] = (reasonCounts[r] ?: 0) + 1
+                val arr = reasonWeekdays.getOrPut(r) { IntArray(7) }
+                val wd = LocalDate.ofEpochDay(e.epochDay).dayOfWeek.value - 1
+                arr[wd]++
             }
         }
         // Include unique days covered by global/habit PausePeriods inside active window
@@ -86,6 +90,9 @@ object StatsAggregator {
         val topReasons = reasonCounts.entries
             .sortedByDescending { it.value }
             .map { it.key to it.value }
+        val reasonTopDays = reasonWeekdays.mapValues { (_, arr) ->
+            arr.indices.maxByOrNull { arr[it] } ?: 0
+        }
 
         val suggestion = evaluateProgression(habit, entries)
 
@@ -100,6 +107,7 @@ object StatsAggregator {
             totalFrozen = totalFrozen,
             weekdayRates = weekdayRates,
             skipReasons = topReasons,
+            skipReasonTopDays = reasonTopDays,
             progressionSuggestion = suggestion
         )
     }

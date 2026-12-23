@@ -72,7 +72,8 @@ data class GlobalStatsUi(
     val rate30: Int,
     val rate90: Int,
     val weekdayRates: List<Float>,
-    val topSkipReasons: List<Pair<String, Int>>
+    val topSkipReasons: List<Pair<String, Int>>,
+    val skipReasonTopDays: Map<String, Int> = emptyMap()
 )
 
 data class HabitsUiState(
@@ -208,12 +209,24 @@ class HabitsViewModel(
         }
 
         val globalReasons = mutableMapOf<String, Int>()
+        val globalReasonDays = mutableMapOf<String, IntArray>()
         activeItems.forEach { item ->
             item.stats.skipReasons.forEach { (r, c) ->
                 globalReasons[r] = (globalReasons[r] ?: 0) + c
             }
+            item.entriesByDay.values.forEach { e ->
+                val r = e.skipReason?.trim()
+                if (!r.isNullOrEmpty()) {
+                    val arr = globalReasonDays.getOrPut(r) { IntArray(7) }
+                    val wd = LocalDate.ofEpochDay(e.epochDay).dayOfWeek.value - 1
+                    arr[wd]++
+                }
+            }
         }
         val topGlobalReasons = globalReasons.entries.sortedByDescending { it.value }.map { it.key to it.value }
+        val topGlobalReasonDays = globalReasonDays.mapValues { (_, arr) ->
+            arr.indices.maxByOrNull { arr[it] } ?: 0
+        }
 
         HabitsUiState(
             today = today,
@@ -237,7 +250,8 @@ class HabitsViewModel(
                 rate30 = avg30,
                 rate90 = avg90,
                 weekdayRates = globalWeekdays,
-                topSkipReasons = topGlobalReasons
+                topSkipReasons = topGlobalReasons,
+                skipReasonTopDays = topGlobalReasonDays
             ),
             isLoaded = true
         )
@@ -439,6 +453,42 @@ class HabitsViewModel(
     suspend fun exportJson(): String = repo.exportJson()
     suspend fun exportCsv(): String = repo.exportCsv()
     suspend fun importJson(raw: String): Result<Int> = repo.importJson(raw)
+    suspend fun mergeJson(raw: String): Result<Int> = repo.mergeJson(raw)
+
+    fun markBackupDone() = viewModelScope.launch {
+        settingsStore.setLastBackupEpochDay(uiState.value.today.toEpochDay())
+    }
+
+    fun setSafBackupTreeUri(uri: String?) = viewModelScope.launch {
+        settingsStore.setSafBackupTreeUri(uri)
+    }
+
+    suspend fun runSafBackupNow(context: android.content.Context): Result<String> {
+        val uri = uiState.value.settings.safBackupTreeUri
+            ?: return Result.failure(IllegalStateException("No SAF folder selected"))
+        val today = uiState.value.today
+        val json = repo.exportJson()
+        val res = ru.florichdev.habits.data.backup.SafBackupManager.writeAutoBackup(context, uri, json, today)
+        if (res.isSuccess) {
+            settingsStore.setLastSafBackupEpochDay(today.toEpochDay())
+        }
+        return res
+    }
+
+    fun runSafAutoBackupIfDue(context: android.content.Context) = viewModelScope.launch {
+        val s = settingsStore.settingsFlow.first()
+        val uri = s.safBackupTreeUri ?: return@launch
+        val today = LogicalClock.logicalToday(s.dayCutoffHour)
+        val todayEp = today.toEpochDay()
+        val last = s.lastSafBackupEpochDay ?: 0L
+        if (todayEp - last < 7L) return@launch
+        if (repo.getActiveHabits().isEmpty()) return@launch
+        val json = repo.exportJson()
+        val res = ru.florichdev.habits.data.backup.SafBackupManager.writeAutoBackup(context, uri, json, today)
+        if (res.isSuccess) {
+            settingsStore.setLastSafBackupEpochDay(todayEp)
+        }
+    }
 
     class Factory(
         private val repo: HabitRepository,

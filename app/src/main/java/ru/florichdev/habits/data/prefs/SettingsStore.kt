@@ -45,6 +45,9 @@ class SettingsStore(private val context: Context) {
         val VIEW_MODE = stringPreferencesKey("home_view_mode")
         val AUTO_UPDATES = booleanPreferencesKey("auto_check_updates")
         val LAST_UPDATE_CHECK = longPreferencesKey("last_update_check_epoch_ms")
+        val LAST_BACKUP_DAY = longPreferencesKey("last_backup_epoch_day")
+        val SAF_BACKUP_URI = stringPreferencesKey("saf_backup_tree_uri")
+        val LAST_SAF_BACKUP_DAY = longPreferencesKey("last_saf_backup_epoch_day")
     }
 
     val settingsFlow: Flow<UserSettings> = context.dataStore.data.map { prefs ->
@@ -70,7 +73,10 @@ class SettingsStore(private val context: Context) {
                 .coerceIn(LogicalClock.MIN_CUTOFF_HOUR, LogicalClock.MAX_CUTOFF_HOUR),
             homeViewMode = enumPref(prefs[Keys.VIEW_MODE], HomeViewMode.WEEK),
             autoCheckUpdates = prefs[Keys.AUTO_UPDATES] ?: false,
-            lastUpdateCheckEpochMs = prefs[Keys.LAST_UPDATE_CHECK] ?: 0L
+            lastUpdateCheckEpochMs = prefs[Keys.LAST_UPDATE_CHECK] ?: 0L,
+            lastBackupEpochDay = prefs[Keys.LAST_BACKUP_DAY],
+            safBackupTreeUri = prefs[Keys.SAF_BACKUP_URI],
+            lastSafBackupEpochDay = prefs[Keys.LAST_SAF_BACKUP_DAY]
         )
     }
 
@@ -147,6 +153,21 @@ class SettingsStore(private val context: Context) {
 
     suspend fun setLastUpdateCheckEpochMs(epochMs: Long) {
         context.dataStore.edit { it[Keys.LAST_UPDATE_CHECK] = epochMs }
+    }
+
+    suspend fun setLastBackupEpochDay(epochDay: Long) {
+        context.dataStore.edit { it[Keys.LAST_BACKUP_DAY] = epochDay }
+    }
+
+    suspend fun setSafBackupTreeUri(uri: String?) {
+        context.dataStore.edit {
+            if (uri.isNullOrBlank()) it.remove(Keys.SAF_BACKUP_URI)
+            else it[Keys.SAF_BACKUP_URI] = uri
+        }
+    }
+
+    suspend fun setLastSafBackupEpochDay(epochDay: Long) {
+        context.dataStore.edit { it[Keys.LAST_SAF_BACKUP_DAY] = epochDay }
     }
 
     private inline fun <reified T : Enum<T>> enumPref(raw: String?, fallback: T): T {

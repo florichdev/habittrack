@@ -37,10 +37,12 @@ import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.FloatingActionButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -262,6 +264,7 @@ private fun HabitTrackRoot(viewModel: HabitsViewModel) {
                             ?: error("Cannot open output stream")
                         out.use { it.write(json.toByteArray(Charsets.UTF_8)) }
                     }
+                    viewModel.markBackupDone()
                     snackbarHostState.showSnackbar(strings.backupExported)
                 }.onFailure {
                     snackbarHostState.showSnackbar(strings.backupError)
@@ -326,6 +329,33 @@ private fun HabitTrackRoot(viewModel: HabitsViewModel) {
                 }
             }
         }
+    }
+
+    val safTreeLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocumentTree()
+    ) { uri ->
+        if (uri != null) {
+            val isEn = strings.appTitle == "HabitTrack"
+            runCatching {
+                val flags = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                context.contentResolver.takePersistableUriPermission(uri, flags)
+            }
+            viewModel.setSafBackupTreeUri(uri.toString())
+            scope.launch {
+                val res = viewModel.runSafBackupNow(context)
+                res.onSuccess { fileName ->
+                    snackbarHostState.showSnackbar(
+                        if (isEn) "Auto-backup enabled: $fileName" else "Автобэкап включён: $fileName"
+                    )
+                }.onFailure {
+                    snackbarHostState.showSnackbar(strings.backupError)
+                }
+            }
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        viewModel.runSafAutoBackupIfDue(context)
     }
 
     CompositionLocalProvider(LocalStrings provides strings) {
@@ -508,6 +538,31 @@ private fun HabitTrackRoot(viewModel: HabitsViewModel) {
                                         },
                                         onExportCsv = {
                                             exportCsvLauncher.launch("habittrack_history_${LocalDate.now()}.csv")
+                                        },
+                                        onPickSafFolder = {
+                                            safTreeLauncher.launch(null)
+                                        },
+                                        onRunSafBackupNow = {
+                                            val isEn = strings.appTitle == "HabitTrack"
+                                            scope.launch {
+                                                val res = viewModel.runSafBackupNow(context)
+                                                res.onSuccess { fileName ->
+                                                    snackbarHostState.showSnackbar(
+                                                        if (isEn) "Backup saved: $fileName" else "Бэкап сохранён: $fileName"
+                                                    )
+                                                }.onFailure {
+                                                    snackbarHostState.showSnackbar(strings.backupError)
+                                                }
+                                            }
+                                        },
+                                        onClearSafFolder = {
+                                            val isEn = strings.appTitle == "HabitTrack"
+                                            viewModel.setSafBackupTreeUri(null)
+                                            scope.launch {
+                                                snackbarHostState.showSnackbar(
+                                                    if (isEn) "Auto-backup disabled" else "Автобэкап отключён"
+                                                )
+                                            }
                                         }
                                     )
                                 }
@@ -607,13 +662,13 @@ private fun HabitTrackRoot(viewModel: HabitsViewModel) {
                     val isEmptyBackup = payload.habits.isEmpty()
                     val title = if (isEn) "Restore backup?" else "Восстановить из бэкапа?"
                     val body = if (isEmptyBackup) {
-                        if (isEn) "This backup file contains 0 habits. Restoring it will erase all current data."
-                        else "В этом файле 0 привычек. Восстановление удалит все текущие данные."
+                        if (isEn) "This backup file contains 0 habits. Replacing will erase all current data."
+                        else "В этом файле 0 привычек. Замена удалит все текущие данные."
                     } else {
                         if (isEn) {
-                            "Current data will be replaced with:\nHabits: ${payload.habits.size}\nEntries: ${payload.entries.size}\nPauses: ${payload.pauses.size}"
+                            "Found:\nHabits: ${payload.habits.size}\nEntries: ${payload.entries.size}\nPauses: ${payload.pauses.size}\n\nMerge adds missing habits and newer/non-empty entries without erasing existing data."
                         } else {
-                            "Текущие данные будут заменены:\nПривычек: ${payload.habits.size}\nЗаписей: ${payload.entries.size}\nПауз: ${payload.pauses.size}"
+                            "Найдено:\nПривычек: ${payload.habits.size}\nЗаписей: ${payload.entries.size}\nПауз: ${payload.pauses.size}\n\nСлияние добавит недостающие привычки и более свежие записи без удаления текущих данных."
                         }
                     }
                     AlertDialog(
@@ -623,23 +678,69 @@ private fun HabitTrackRoot(viewModel: HabitsViewModel) {
                         titleContentColor = MaterialTheme.colorScheme.onSurface,
                         textContentColor = MaterialTheme.colorScheme.onSurface,
                         title = { Text(title, style = MaterialTheme.typography.titleLarge) },
-                        text = { Text(body, style = MaterialTheme.typography.bodyMedium) },
-                        confirmButton = {
-                            Button(
-                                shape = CircleShape,
-                                onClick = {
-                                    pendingImport = null
-                                    scope.launch {
-                                        val imported = viewModel.importJson(rawJson)
-                                        imported.onSuccess { count ->
-                                            snackbarHostState.showSnackbar("${strings.backupImportedPrefix}$count")
-                                        }.onFailure {
-                                            snackbarHostState.showSnackbar(strings.backupError)
+                        text = {
+                            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                Text(body, style = MaterialTheme.typography.bodyMedium)
+                                if (!isEmptyBackup) {
+                                    OutlinedButton(
+                                        shape = CircleShape,
+                                        modifier = Modifier.fillMaxWidth(),
+                                        onClick = {
+                                            pendingImport = null
+                                            scope.launch {
+                                                val imported = viewModel.importJson(rawJson)
+                                                imported.onSuccess { count ->
+                                                    snackbarHostState.showSnackbar("${strings.backupImportedPrefix}$count")
+                                                }.onFailure {
+                                                    snackbarHostState.showSnackbar(strings.backupError)
+                                                }
+                                            }
                                         }
+                                    ) {
+                                        Text(
+                                            if (isEn) "Replace all data" else "Заменить все данные",
+                                            fontWeight = FontWeight.SemiBold
+                                        )
                                     }
                                 }
-                            ) {
-                                Text(if (isEn) "Replace" else "Заменить", fontWeight = FontWeight.Bold)
+                            }
+                        },
+                        confirmButton = {
+                            if (isEmptyBackup) {
+                                Button(
+                                    shape = CircleShape,
+                                    onClick = {
+                                        pendingImport = null
+                                        scope.launch {
+                                            val imported = viewModel.importJson(rawJson)
+                                            imported.onSuccess { count ->
+                                                snackbarHostState.showSnackbar("${strings.backupImportedPrefix}$count")
+                                            }.onFailure {
+                                                snackbarHostState.showSnackbar(strings.backupError)
+                                            }
+                                        }
+                                    }
+                                ) {
+                                    Text(if (isEn) "Replace" else "Заменить", fontWeight = FontWeight.Bold)
+                                }
+                            } else {
+                                Button(
+                                    shape = CircleShape,
+                                    onClick = {
+                                        pendingImport = null
+                                        scope.launch {
+                                            val merged = viewModel.mergeJson(rawJson)
+                                            merged.onSuccess { count ->
+                                                val msg = if (isEn) "Merged (+$count records)" else "Объединено (+$count записей)"
+                                                snackbarHostState.showSnackbar(msg)
+                                            }.onFailure {
+                                                snackbarHostState.showSnackbar(strings.backupError)
+                                            }
+                                        }
+                                    }
+                                ) {
+                                    Text(if (isEn) "Merge" else "Объединить", fontWeight = FontWeight.Bold)
+                                }
                             }
                         },
                         dismissButton = {

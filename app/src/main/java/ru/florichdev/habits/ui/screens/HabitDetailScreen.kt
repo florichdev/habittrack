@@ -41,6 +41,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -61,6 +62,7 @@ import ru.florichdev.habits.ui.i18n.translateDefaultSkipReason
 import ru.florichdev.habits.ui.theme.LocalSemanticColors
 import ru.florichdev.habits.ui.theme.LocalUiTokens
 import ru.florichdev.habits.ui.theme.contrastingOnColor
+import ru.florichdev.habits.ui.util.DateFormatting
 import ru.florichdev.habits.ui.viewmodel.HabitItemUi
 import java.time.LocalDate
 import java.time.YearMonth
@@ -159,6 +161,15 @@ fun HabitDetailScreen(
                 .padding(bottom = 44.dp),
             verticalArrangement = Arrangement.spacedBy(tokens.itemGap)
         ) {
+            if (item.habit.description.isNotBlank()) {
+                ExpressiveCard {
+                    Text(
+                        text = item.habit.description,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
             Row(modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 MetricPill(
                     label = strings.strengthLabel,
@@ -335,6 +346,11 @@ fun HabitDetailScreen(
                     )
                 } else {
                     item.stats.skipReasons.forEach { (reason, count) ->
+                        val topWd = item.stats.skipReasonTopDays[reason]?.let { strings.weekdayShorts.getOrNull(it) }
+                        val isEnDetail = strings.appTitle == "HabitTrack"
+                        val wdSuffix = if (topWd != null && count >= 2) {
+                            if (isEnDetail) " · mostly $topWd" else " · чаще $topWd"
+                        } else ""
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -342,9 +358,10 @@ fun HabitDetailScreen(
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
                             Text(
-                                strings.translateDefaultSkipReason(reason),
+                                "${strings.translateDefaultSkipReason(reason)}$wdSuffix",
                                 style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurface
+                                color = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.weight(1f).padding(end = 8.dp)
                             )
                             Text(
                                 text = "${count}×",
@@ -352,6 +369,48 @@ fun HabitDetailScreen(
                                 color = sem.missed,
                                 fontWeight = FontWeight.Bold
                             )
+                        }
+                    }
+                }
+            }
+
+            // Recent Notes & Skip Log (last 10 non-empty entries)
+            val recentLogs = remember(item.entriesByDay) {
+                item.entriesByDay.values
+                    .filter { it.note.isNotBlank() || !it.skipReason.isNullOrBlank() }
+                    .sortedByDescending { it.epochDay }
+                    .take(10)
+            }
+            if (recentLogs.isNotEmpty()) {
+                val context = LocalContext.current
+                val isEnLog = strings.appTitle == "HabitTrack"
+                ExpressiveCard {
+                    Text(
+                        text = if (isEnLog) "Recent notes & skip log" else "Последние заметки и причины",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    recentLogs.forEach { entry ->
+                        val dStr = DateFormatting.formatSystemShortDate(context, LocalDate.ofEpochDay(entry.epochDay))
+                        val reasonStr = entry.skipReason?.let { strings.translateDefaultSkipReason(it) }
+                        Column(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+                            Text(
+                                text = buildString {
+                                    append(dStr)
+                                    if (!reasonStr.isNullOrBlank()) append(" · $reasonStr")
+                                },
+                                style = MaterialTheme.typography.labelMedium,
+                                color = if (!reasonStr.isNullOrBlank()) sem.missed else MaterialTheme.colorScheme.primary,
+                                fontWeight = FontWeight.Bold
+                            )
+                            if (entry.note.isNotBlank()) {
+                                Text(
+                                    text = entry.note,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
                         }
                     }
                 }

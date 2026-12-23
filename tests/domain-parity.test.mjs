@@ -2,93 +2,34 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 
-const appJs = fs.readFileSync(new URL('../docs/app.js', import.meta.url), 'utf8');
+import {
+  MIN_DONE_WEIGHT,
+  safeColorHex,
+  finiteNumOr,
+  dateToEpochDay,
+  evalNumericStatus,
+  computeHabitStats,
+  buildBackupPayload,
+  parseBackupPayload,
+  mergeBackupData,
+  reorderHabitInGroup
+} from '../docs/js/domain.js';
+import { translateSkipReason } from '../docs/js/i18n.js';
+
 const swJs = fs.readFileSync(new URL('../docs/sw.js', import.meta.url), 'utf8');
 const indexHtml = fs.readFileSync(new URL('../docs/index.html', import.meta.url), 'utf8');
 const manifest = JSON.parse(fs.readFileSync(new URL('../docs/manifest.json', import.meta.url), 'utf8'));
+const jsFiles = fs.readdirSync(new URL('../docs/js/', import.meta.url)).filter((f) => f.endsWith('.js'));
 
-const DAY_MS = 86400000;
-const MIN_DONE_WEIGHT = 0.65;
-const HEX6_RE = /^#[0-9A-Fa-f]{6}$/;
-
-function safeColorHex(raw, fallback = '#00BFA5') {
-  const s = String(raw || '').trim();
-  return HEX6_RE.test(s) ? s.toUpperCase() : fallback;
-}
-
-function finiteNumOr(raw, fallback) {
-  if (raw === null || raw === undefined || raw === '') return fallback;
-  const n = Number(raw);
-  return Number.isFinite(n) ? n : fallback;
-}
-
-function dateToEpochDay(y, m, d) {
-  return Math.floor(Date.UTC(y, m - 1, d) / DAY_MS);
-}
-
-function isoDow(ep) {
-  const js = new Date(ep * DAY_MS).getUTCDay();
-  return js === 0 ? 7 : js;
-}
-
-function startOfIsoWeek(ep) {
-  return ep - (isoDow(ep) - 1);
-}
-
-function evalNumericStatus(goalType, value, target, minTarget) {
-  if (goalType === 'AT_MOST') {
-    if (value <= target) return 'DONE';
-    if (minTarget != null && minTarget > target && value <= minTarget) return 'MIN_DONE';
-    return 'MISSED';
-  }
-  if (value >= target) return 'DONE';
-  if (minTarget != null && minTarget > 0 && value >= minTarget) return 'MIN_DONE';
-  if (value <= 0) return 'NONE';
-  return 'MISSED';
-}
-
-function simWeeklyEmaAndRate(doneOffsets, weeks = 4, quota = 3) {
-  const start = dateToEpochDay(2026, 6, 1); // Monday
-  const todayEp = start + weeks * 7 - 1;
-  const byDay = new Map();
-  for (let w = 0; w < weeks; w++) {
-    for (const o of doneOffsets) {
-      byDay.set(start + w * 7 + o, 'DONE');
-    }
-  }
-  const freq = quota / 7;
-  const weeklyMult = Math.pow(0.5, (7 * Math.sqrt(freq)) / 13);
-  let score = 0;
-  let totalCred = 0;
-  let totalDenom = 0;
-  for (let ws = startOfIsoWeek(start); ws <= startOfIsoWeek(todayEp); ws += 7) {
-    const we = ws + 6;
-    let activeDays = 0;
-    let wk = 0;
-    for (let d = ws; d <= we; d++) {
-      if (d < start || d > todayEp) continue;
-      activeDays++;
-      if (byDay.get(d) === 'DONE') wk += 1;
-    }
-    const eff = Math.max(1, Math.min(activeDays, Math.ceil(quota * (activeDays / 7))));
-    const rate = Math.min(1, wk / eff);
-    score = score * weeklyMult + rate * (1 - weeklyMult);
-    totalCred += Math.min(wk, eff);
-    totalDenom += eff;
-  }
-  return {
-    emaPct: Math.round(score * 100),
-    ratePct: Math.round((totalCred / totalDenom) * 100)
-  };
-}
-
-test('PWA security & offline hygiene checks', () => {
+test('PWA security, offline assets & ES module precache checks', () => {
   assert.doesNotMatch(indexHtml, /fonts\.googleapis\.com/, 'No external Google Fonts CSS');
   assert.doesNotMatch(indexHtml, /fonts\.gstatic\.com/, 'No external Google Fonts binaries');
   assert.doesNotMatch(indexHtml, /user-scalable\s*=\s*no/i, 'Zoom must remain enabled (WCAG 1.4.4)');
+  assert.match(indexHtml, /type="module"\s+src="js\/main\.js"/, 'Uses native ES module entrypoint');
   assert.match(swJs, /fonts\/montserrat_regular\.woff/, 'Service worker precaches local Montserrat');
-  assert.match(appJs, /function safeColorHex/, 'Color sanitization helper present');
-  assert.match(appJs, /openConfirmModal/, 'Confirmation modal helper present');
+  for (const f of jsFiles) {
+    assert.ok(swJs.includes(`./js/${f}`), `Service worker precaches ./js/${f}`);
+  }
   assert.equal(manifest.display, 'standalone');
 });
 
@@ -114,14 +55,117 @@ test('AT_MOST target=0 evaluates cleanly', () => {
   assert.equal(evalNumericStatus('AT_MOST', 1, 0, 1), 'MIN_DONE');
 });
 
-test('TIMES_PER_WEEK symmetric EMA and 100% completion rate', () => {
-  const monTueWed = simWeeklyEmaAndRate([0, 1, 2]);
-  const monWedFri = simWeeklyEmaAndRate([0, 2, 4]);
-  const friSatSun = simWeeklyEmaAndRate([4, 5, 6]);
-  assert.equal(monTueWed.emaPct, monWedFri.emaPct);
-  assert.equal(monTueWed.emaPct, friSatSun.emaPct);
-  assert.equal(monTueWed.ratePct, 100);
-  assert.equal(friSatSun.ratePct, 100);
+test('TIMES_PER_WEEK symmetric EMA and 100% completion rate via real computeHabitStats', () => {
+  const start = dateToEpochDay(2026, 6, 1); // Monday
+  const todayEp = start + 27; // 4 full weeks
+  const habit = {
+    id: 20,
+    name: 'Gym 3x',
+    type: 'BOOLEAN',
+    goalType: 'AT_LEAST',
+    targetValue: 1,
+    minTargetValue: null,
+    scheduleType: 'TIMES_PER_WEEK',
+    scheduleParam: 3,
+    createdEpochDay: start
+  };
+  const makeEntries = (offsets) => {
+    const out = [];
+    for (let w = 0; w < 4; w++) {
+      for (const o of offsets) {
+        out.push({ habitId: 20, epochDay: start + w * 7 + o, status: 'DONE', value: 1 });
+      }
+    }
+    return out;
+  };
+  const monTueWed = computeHabitStats(habit, makeEntries([0, 1, 2]), [], todayEp);
+  const monWedFri = computeHabitStats(habit, makeEntries([0, 2, 4]), [], todayEp);
+  const friSatSun = computeHabitStats(habit, makeEntries([4, 5, 6]), [], todayEp);
+  assert.equal(monTueWed.scorePct, monWedFri.scorePct);
+  assert.equal(monTueWed.scorePct, friSatSun.scorePct);
+  assert.equal(monTueWed.rate30, 100);
+  assert.equal(friSatSun.rate30, 100);
+});
+
+test('PausePeriod days count in totalFrozen and skipReasonTopDays picks dominant weekday', () => {
+  const mon = dateToEpochDay(2026, 6, 1); // Monday = 0
+  const habit = {
+    id: 40,
+    name: 'Run',
+    type: 'BOOLEAN',
+    goalType: 'AT_LEAST',
+    targetValue: 1,
+    scheduleType: 'DAILY',
+    scheduleParam: 127,
+    createdEpochDay: mon
+  };
+  const pauses = [{ id: 1, habitId: 40, startEpochDay: mon + 1, endEpochDay: mon + 3, reason: 'Trip' }];
+  const entries = [
+    { habitId: 40, epochDay: mon + 4, status: 'MISSED', value: 0, skipReason: 'Устал', note: '' }, // Fri = 4
+    { habitId: 40, epochDay: mon + 11, status: 'MISSED', value: 0, skipReason: 'Устал', note: 'Busy evening' }, // Fri = 4
+    { habitId: 40, epochDay: mon + 2, status: 'MISSED', value: 0, skipReason: 'Устал', note: '' }, // Wed = 2
+    { habitId: 40, epochDay: mon, status: 'MISSED', value: 0, skipReason: 'Забыл', note: '' } // Mon = 0
+  ];
+  const stats = computeHabitStats(habit, entries, pauses, mon + 14);
+  assert.equal(stats.totalFrozen, 3);
+  assert.equal(stats.skipReasonTopDays.get('Устал'), 4);
+  assert.equal(stats.skipReasonTopDays.get('Забыл'), 0);
+  assert.equal(stats.recentNotes.length, 4);
+  assert.equal(stats.recentNotes[0].epochDay, mon + 11);
+  assert.equal(translateSkipReason('Устал', 'en'), 'Tired');
+  assert.equal(translateSkipReason('Forgot', 'ru'), 'Забыл');
+});
+
+test('JSON backup preserves description & v1 compatibility, and mergeBackupData stays non-destructive', () => {
+  const today = dateToEpochDay(2026, 6, 15);
+  const current = {
+    nextId: 105,
+    habits: [
+      { id: 1, name: 'Water', description: '', type: 'NUMERIC', goalType: 'AT_LEAST', targetValue: 2000, createdEpochDay: today, sortOrder: 0, archived: false }
+    ],
+    entries: [
+      { habitId: 1, epochDay: today, status: 'MIN_DONE', value: 1000, targetSnapshot: 2000, minTargetSnapshot: 1000, skipReason: null, note: 'halfway' }
+    ],
+    pauses: [],
+    skipReasons: ['Tired']
+  };
+  const payload = buildBackupPayload({
+    habits: [
+      { id: 50, name: 'water ', description: 'Drink 2L daily', type: 'NUMERIC', goalType: 'AT_LEAST', targetValue: 2000, stepValue: 250, unit: 'ml', createdEpochDay: today - 2, sortOrder: 0, colorHex: '#0EA5E9' },
+      { id: 51, name: 'Read', description: '15 pages', type: 'BOOLEAN', goalType: 'AT_LEAST', targetValue: 1, createdEpochDay: today, sortOrder: 1, colorHex: '#A855F7' }
+    ],
+    entries: [
+      { habitId: 50, epochDay: today, status: 'DONE', value: 2000, targetSnapshot: 2000, minTargetSnapshot: 1000, skipReason: null, note: '' },
+      { habitId: 51, epochDay: today, status: 'DONE', value: 1, targetSnapshot: 1, minTargetSnapshot: null, skipReason: null, note: 'Great chapter' }
+    ],
+    pauses: [{ id: 1, habitId: null, startEpochDay: today - 5, endEpochDay: today - 4, reason: 'Travel' }],
+    skipReasons: ['Sick']
+  }, today);
+
+  const parsed = parseBackupPayload(JSON.stringify(payload), today);
+  assert.equal(parsed.habits[0].description, 'Drink 2L daily');
+  const { nextState, importedCount } = mergeBackupData(current, parsed);
+  assert.equal(importedCount, 2);
+  assert.equal(nextState.habits.length, 2);
+  assert.equal(nextState.habits[0].description, 'Drink 2L daily');
+  assert.equal(nextState.habits[0].createdEpochDay, today - 2);
+  const mergedWaterToday = nextState.entries.find((e) => e.habitId === 1 && e.epochDay === today);
+  assert.equal(mergedWaterToday.status, 'DONE');
+  assert.equal(mergedWaterToday.value, 2000);
+  assert.equal(mergedWaterToday.note, 'halfway');
+  assert.equal(nextState.pauses.length, 1);
+  assert.deepEqual(nextState.skipReasons, ['Tired', 'Sick']);
+});
+
+test('reorderHabitInGroup swaps adjacent habits within same timeOfDay group', () => {
+  const habits = [
+    { id: 1, timeOfDay: 'MORNING', sortOrder: 0, archived: false },
+    { id: 2, timeOfDay: 'DAY', sortOrder: 1, archived: false },
+    { id: 3, timeOfDay: 'MORNING', sortOrder: 2, archived: false }
+  ];
+  assert.equal(reorderHabitInGroup(habits, 1, -1), false);
+  assert.equal(reorderHabitInGroup(habits, 1, 1), true);
+  assert.ok(habits[2].sortOrder < habits[0].sortOrder);
 });
 
 test('Leap year and UTC epochDay parity with java.time.LocalDate', () => {

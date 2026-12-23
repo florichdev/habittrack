@@ -52,6 +52,7 @@ enum class AppIconStyle(val aliasSuffix: String) {
 data class Habit(
     val id: Long = 0L,
     val name: String,
+    val description: String = "",
     val type: HabitType = HabitType.BOOLEAN,
     val goalType: GoalType = GoalType.AT_LEAST,
     val targetValue: Double = 1.0,
@@ -129,6 +130,7 @@ data class HabitStats(
     /** Completion ratio 0f..1f for Monday (index 0) .. Sunday (index 6) */
     val weekdayRates: List<Float>,
     val skipReasons: List<Pair<String, Int>>,
+    val skipReasonTopDays: Map<String, Int> = emptyMap(),
     val progressionSuggestion: ProgressionSuggestion?
 )
 
@@ -147,7 +149,10 @@ data class UserSettings(
     val dayCutoffHour: Int = 0,
     val homeViewMode: HomeViewMode = HomeViewMode.WEEK,
     val autoCheckUpdates: Boolean = false,
-    val lastUpdateCheckEpochMs: Long = 0L
+    val lastUpdateCheckEpochMs: Long = 0L,
+    val lastBackupEpochDay: Long? = null,
+    val safBackupTreeUri: String? = null,
+    val lastSafBackupEpochDay: Long? = null
 )
 
 data class BackupPayload(
