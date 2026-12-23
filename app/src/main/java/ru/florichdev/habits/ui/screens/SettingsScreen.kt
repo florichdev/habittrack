@@ -30,6 +30,7 @@ import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Star
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalButton
@@ -41,6 +42,7 @@ import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -143,6 +145,7 @@ fun SettingsScreen(
     }
 
     var showCustomColorDialog by remember { mutableStateOf(false) }
+    var pendingDeleteHabitId by remember { mutableStateOf<Long?>(null) }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -335,6 +338,7 @@ fun SettingsScreen(
                                 val col = preset.swatchColor()
                                 Box(
                                     modifier = Modifier
+                                        .minimumInteractiveComponentSize()
                                         .size(38.dp)
                                         .clip(CircleShape)
                                         .background(col)
@@ -349,7 +353,7 @@ fun SettingsScreen(
                                     if (selected) {
                                         Icon(
                                             Icons.Rounded.Check,
-                                            contentDescription = null,
+                                            contentDescription = preset.name,
                                             tint = contrastingOnColor(col),
                                             modifier = Modifier.size(18.dp)
                                         )
@@ -678,7 +682,7 @@ fun SettingsScreen(
                                     modifier = Modifier.weight(1f)
                                 )
                                 TextButton(onClick = { onRestoreArchived(h.id) }) { Text(strings.restore) }
-                                TextButton(onClick = { onDeleteArchived(h.id) }) {
+                                TextButton(onClick = { pendingDeleteHabitId = h.id }) {
                                     Text(strings.delete, color = sem.missed)
                                 }
                             }
@@ -880,6 +884,31 @@ fun SettingsScreen(
                 }
             }
         }
+    }
+
+    pendingDeleteHabitId?.let { id ->
+        AlertDialog(
+            onDismissRequest = { pendingDeleteHabitId = null },
+            shape = RoundedCornerShape(28.dp),
+            containerColor = MaterialTheme.colorScheme.surfaceContainer,
+            titleContentColor = MaterialTheme.colorScheme.onSurface,
+            textContentColor = MaterialTheme.colorScheme.onSurface,
+            title = { Text(strings.confirmDeleteTitle) },
+            text = { Text(strings.confirmDeleteMsg) },
+            confirmButton = {
+                TextButton(onClick = {
+                    pendingDeleteHabitId = null
+                    onDeleteArchived(id)
+                }) {
+                    Text(strings.delete, color = sem.missed, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingDeleteHabitId = null }) {
+                    Text(strings.cancel)
+                }
+            }
+        )
     }
 
     if (showCustomColorDialog) {

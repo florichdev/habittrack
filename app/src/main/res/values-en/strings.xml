@@ -1,8 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">HabitTrack</string>
-    <string name="widget_title">Today\'s Habits</string>
-    <string name="widget_desc">One-tap home-screen habit check-off widget</string>
+    <string name="widget_title">Today\'s Habits (4×2)</string>
+    <string name="widget_desc">One-tap home-screen habit check-off widget (Liquid Glass)</string>
+    <string name="widget_compact_title">Habits · Compact (2×2)</string>
+    <string name="widget_compact_desc">Compact daily progress tile and quick check-offs (Liquid Glass)</string>
+    <string name="widget_large_title">Habits · List (4×4)</string>
+    <string name="widget_large_desc">Expanded list of up to 8 habits and daily progress (Liquid Glass)</string>
     <string name="widget_empty">No habits for today — tap to add</string>
     <string name="notif_channel_name">Habit Reminders</string>
     <string name="notif_channel_desc">Local reminders for your scheduled habits</string>

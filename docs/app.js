@@ -5,6 +5,25 @@
   const MAX_IMPORT_BYTES = 5 * 1024 * 1024;
   const DAY_MS = 86400000;
   const MIN_DONE_WEIGHT = 0.65;
+  const MIN_EPOCH_DAY = 10957; // 2000-01-01
+  const MAX_EPOCH_DAY = 54787; // 2120-01-01
+  const MAX_LOOKBACK_DAYS = 36500;
+  const HEX6_RE = /^#[0-9A-Fa-f]{6}$/;
+
+  function safeColorHex(raw, fallback = '#00BFA5') {
+    const s = String(raw || '').trim();
+    return HEX6_RE.test(s) ? s.toUpperCase() : fallback;
+  }
+
+  function finiteNumOr(raw, fallback) {
+    if (raw === null || raw === undefined || raw === '') return fallback;
+    const n = Number(raw);
+    return Number.isFinite(n) ? n : fallback;
+  }
+
+  function isValidEpochDay(ep) {
+    return Number.isInteger(ep) && ep >= MIN_EPOCH_DAY && ep <= MAX_EPOCH_DAY;
+  }
 
   const PRESET_COLORS = [
     '#00BFA5', '#0EA5E9', '#6366F1', '#A855F7',
@@ -354,7 +373,8 @@
 
   // --- Persistence ---
   function defaultState() {
-    const sysLang = (navigator.language || 'ru').toLowerCase().startsWith('en') ? 'en' : 'ru';
+    const navLang = (navigator.language || 'en').toLowerCase().slice(0, 2);
+    const sysLang = ['ru', 'uk', 'be', 'kk'].includes(navLang) ? 'ru' : 'en';
     return {
       nextId: 100,
       habits: [],
@@ -373,7 +393,8 @@
         language: sysLang,
         dayCutoffHour: 0,
         viewMode: 'WEEK',
-        iosBannerDismissed: false
+        iosBannerDismissed: false,
+        lastBackupEpochDay: null
       }
     };
   }
@@ -384,11 +405,19 @@
       if (!raw) return defaultState();
       const parsed = JSON.parse(raw);
       const def = defaultState();
-      return {
+      const merged = {
         ...def,
         ...parsed,
         settings: { ...def.settings, ...(parsed.settings || {}) }
       };
+      merged.settings.accentHex = safeColorHex(merged.settings.accentHex, '#00BFA5');
+      merged.habits = Array.isArray(merged.habits) ? merged.habits.map((h) => ({
+        ...h,
+        colorHex: safeColorHex(h.colorHex, '#00BFA5')
+      })) : [];
+      merged.entries = Array.isArray(merged.entries) ? merged.entries : [];
+      merged.pauses = Array.isArray(merged.pauses) ? merged.pauses : [];
+      return merged;
     } catch (_) {
       return defaultState();
     }
@@ -400,15 +429,49 @@
   let selectedCategory = null;
   let detailHabitId = null;
   let detailMonthOffset = 0;
+  let storageErrorShown = false;
+  let lastRenderedTodayEp = logicalTodayEpoch(state.settings.dayCutoffHour);
 
   function saveState() {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-    } catch (_) {}
+      storageErrorShown = false;
+      return true;
+    } catch (_) {
+      if (!storageErrorShown) {
+        storageErrorShown = true;
+        const msg = state.settings.language === 'en'
+          ? 'Storage full or unavailable — export a JSON backup!'
+          : 'Хранилище заполнено или недоступно — сохраните JSON-бэкап!';
+        showToast(msg);
+      }
+      return false;
+    }
   }
 
   function t() {
     return I18N[state.settings.language === 'en' ? 'en' : 'ru'];
+  }
+
+  function translateSkipReason(raw) {
+    const isEn = state.settings.language === 'en';
+    const clean = String(raw || '').trim();
+    switch (clean) {
+      case 'Устал':
+      case 'Tired':
+        return isEn ? 'Tired' : 'Устал';
+      case 'Болел':
+      case 'Sick':
+        return isEn ? 'Sick' : 'Болел';
+      case 'Забыл':
+      case 'Forgot':
+        return isEn ? 'Forgot' : 'Забыл';
+      case 'Не было времени':
+      case 'No time':
+        return isEn ? 'No time' : 'Не было времени';
+      default:
+        return clean;
+    }
   }
 
   // --- Domain Math (Exact parity with Kotlin domain/logic) ---
@@ -479,24 +542,50 @@
 
     let earliest = habit.createdEpochDay;
     for (const ep of byDay.keys()) if (ep < earliest) earliest = ep;
+    const boundedEarliest = Math.max(earliest, todayEp - MAX_LOOKBACK_DAYS);
 
     // 1. Habit Strength EMA (0..100%)
     let score = 0;
-    if (earliest <= todayEp) {
-      const simStart = Math.max(earliest, todayEp - 365);
+    if (boundedEarliest <= todayEp) {
+      const simStart = Math.max(boundedEarliest, todayEp - 365);
       const freq = Math.max(0.05, Math.min(1, scheduledDaysPerWeek(habit) / 7));
       const m = Math.pow(0.5, Math.sqrt(freq) / 13);
       if (habit.scheduleType === 'TIMES_PER_WEEK') {
+        // Symmetric weekly EMA (exact parity with HabitScoreCalculator.kt)
         const quota = Math.max(1, Math.min(7, habit.scheduleParam || 3));
-        let curWs = startOfIsoWeek(simStart), wk = 0;
-        for (let d = simStart; d <= todayEp; d++) {
-          const ws = startOfIsoWeek(d);
-          if (ws !== curWs) { curWs = ws; wk = 0; }
-          const st = resolveDayStatus(habit, d, byDay.get(d));
-          if (st === 'DONE') { wk += 1; score = score * m + (1 - m); }
-          else if (st === 'MIN_DONE') { wk += MIN_DONE_WEIGHT; score = score * m + MIN_DONE_WEIGHT * (1 - m); }
-          else if (st === 'FROZEN') {}
-          else if ((d < todayEp || st === 'MISSED') && wk < quota) { score *= m; }
+        const weeklyMult = Math.pow(0.5, (7 * Math.sqrt(freq)) / 13);
+        const firstWs = startOfIsoWeek(simStart);
+        const curWs = startOfIsoWeek(todayEp);
+        for (let ws = firstWs; ws <= curWs; ws += 7) {
+          const we = ws + 6;
+          let activeDays = 0, wk = 0;
+          for (let d = ws; d <= we; d++) {
+            if (d < simStart || d > todayEp) continue;
+            const st = resolveDayStatus(habit, d, byDay.get(d));
+            if (st === 'FROZEN') continue;
+            activeDays++;
+            if (st === 'DONE') wk += 1;
+            else if (st === 'MIN_DONE') wk += MIN_DONE_WEIGHT;
+          }
+          if (activeDays > 0) {
+            let effQuota;
+            if (we < todayEp) {
+              effQuota = Math.max(1, Math.min(activeDays, Math.ceil(quota * (activeDays / 7))));
+            } else {
+              const remaining = Math.max(1, Math.min(7, we - Math.max(ws, simStart) + 1));
+              const totalInWeek = Math.max(1, Math.min(7, Math.min(we, todayEp) - Math.max(ws, simStart) + 1));
+              const frozenCnt = Math.max(0, totalInWeek - activeDays);
+              const available = Math.max(activeDays, remaining - frozenCnt);
+              effQuota = Math.max(1, Math.min(quota, Math.ceil(quota * (available / 7))));
+            }
+            const weekRate = Math.max(0, Math.min(1, wk / effQuota));
+            if (we < todayEp) {
+              score = score * weeklyMult + weekRate * (1 - weeklyMult);
+            } else if (wk > 0) {
+              const cand = score * weeklyMult + weekRate * (1 - weeklyMult);
+              score = wk >= effQuota ? cand : Math.max(score, cand);
+            }
+          }
         }
       } else {
         for (let d = simStart; d <= todayEp; d++) {
@@ -512,15 +601,15 @@
 
     // 2. Streaks
     let streak = { current: 0, best: 0, inWeeks: habit.scheduleType === 'TIMES_PER_WEEK' };
-    if (earliest <= todayEp) {
+    if (boundedEarliest <= todayEp) {
       if (habit.scheduleType === 'TIMES_PER_WEEK') {
         const quota = Math.max(1, Math.min(7, habit.scheduleParam || 3));
         const curWs = startOfIsoWeek(todayEp);
         let run = 0, best = 0;
-        for (let ws = startOfIsoWeek(earliest); ws <= curWs; ws += 7) {
+        for (let ws = startOfIsoWeek(boundedEarliest); ws <= curWs; ws += 7) {
           let comp = 0, active = 0, rem = 0;
           for (let d = ws; d <= ws + 6; d++) {
-            if (d < earliest) continue;
+            if (d < boundedEarliest) continue;
             const st = resolveDayStatus(habit, d, byDay.get(d));
             if (st === 'FROZEN') continue;
             active++;
@@ -536,7 +625,7 @@
         streak = { current: run, best, inWeeks: true };
       } else {
         let run = 0, best = 0;
-        for (let d = earliest; d <= todayEp; d++) {
+        for (let d = boundedEarliest; d <= todayEp; d++) {
           const st = resolveDayStatus(habit, d, byDay.get(d));
           if (st === 'DONE' || st === 'MIN_DONE') { run++; if (run > best) best = run; }
           else if (st === 'FROZEN') {}
@@ -550,6 +639,31 @@
     const calcRate = (days) => {
       const start = Math.max(habit.createdEpochDay, todayEp - (days - 1));
       if (start > todayEp) return 0;
+      if (habit.scheduleType === 'TIMES_PER_WEEK') {
+        const quota = Math.max(1, Math.min(7, habit.scheduleParam || 3));
+        const firstWs = startOfIsoWeek(start);
+        const curWs = startOfIsoWeek(todayEp);
+        let totalCred = 0, totalDenom = 0;
+        for (let ws = firstWs; ws <= curWs; ws += 7) {
+          const we = ws + 6;
+          let activeDays = 0, cred = 0;
+          for (let d = Math.max(ws, start); d <= Math.min(we, todayEp); d++) {
+            const st = resolveDayStatus(habit, d, byDay.get(d));
+            if (st === 'FROZEN') continue;
+            activeDays++;
+            if (st === 'DONE') cred += 1;
+            else if (st === 'MIN_DONE') cred += MIN_DONE_WEIGHT;
+          }
+          if (activeDays > 0) {
+            const exp = Math.max(1, Math.min(activeDays, Math.ceil(quota * (activeDays / 7))));
+            if (we < todayEp || cred > 0) {
+              totalCred += Math.min(cred, exp);
+              totalDenom += exp;
+            }
+          }
+        }
+        return totalDenom === 0 ? 0 : Math.max(0, Math.min(100, Math.round((totalCred / totalDenom) * 100)));
+      }
       let cred = 0, den = 0;
       for (let d = start; d <= todayEp; d++) {
         const st = resolveDayStatus(habit, d, byDay.get(d));
@@ -558,21 +672,32 @@
         else if (st === 'MIN_DONE') { cred += MIN_DONE_WEIGHT; den += 1; }
         else if (st === 'MISSED' || (isScheduledOn(habit, d) && d < todayEp)) den += 1;
       }
-      return den === 0 ? 0 : Math.round((cred / den) * 100);
+      return den === 0 ? 0 : Math.max(0, Math.min(100, Math.round((cred / den) * 100)));
     };
 
     // 4. Totals, weekdays, skip reasons
-    let totalDone = 0, totalMin = 0, totalFrozen = 0;
+    let totalDone = 0, totalMin = 0;
+    const frozenDays = new Set();
     const reasonMap = new Map();
     for (const e of entries) {
       if (e.status === 'DONE') totalDone++;
       else if (e.status === 'MIN_DONE') totalMin++;
-      else if (e.status === 'FROZEN') totalFrozen++;
+      else if (e.status === 'FROZEN') frozenDays.add(e.epochDay);
       if (e.skipReason && e.skipReason.trim()) {
         const r = e.skipReason.trim();
         reasonMap.set(r, (reasonMap.get(r) || 0) + 1);
       }
     }
+    for (const p of state.pauses) {
+      if (p.habitId != null && p.habitId !== habit.id) continue;
+      const ps = Math.max(p.startEpochDay, boundedEarliest);
+      const pe = Math.min(p.endEpochDay, todayEp);
+      if (ps <= pe && (pe - ps) <= 3650) {
+        for (let d = ps; d <= pe; d++) frozenDays.add(d);
+      }
+    }
+    const totalFrozen = frozenDays.size;
+
     const wdDone = Array(7).fill(0), wdTot = Array(7).fill(0);
     const winStart = Math.max(habit.createdEpochDay, todayEp - 89);
     for (let d = winStart; d <= todayEp; d++) {
@@ -580,7 +705,8 @@
       if (st === 'FROZEN') continue;
       const wd = isoDow(d) - 1;
       if (st === 'DONE' || st === 'MIN_DONE') { wdDone[wd]++; wdTot[wd]++; }
-      else if (isScheduledOn(habit, d) && (d < todayEp || st === 'MISSED')) wdTot[wd]++;
+      else if (habit.scheduleType !== 'TIMES_PER_WEEK' && isScheduledOn(habit, d) && (d < todayEp || st === 'MISSED')) wdTot[wd]++;
+      else if (habit.scheduleType === 'TIMES_PER_WEEK' && st === 'MISSED') wdTot[wd]++;
     }
     const weekdayRates = wdDone.map((v, i) => (wdTot[i] === 0 ? 0 : v / wdTot[i]));
     const skipReasons = [...reasonMap.entries()].sort((a, b) => b[1] - a[1]);
@@ -617,13 +743,18 @@
       upsertEntry(habit, ep, nextStatus, nextStatus === 'DONE' ? habit.targetValue : 0, null, existing?.note || '');
     } else {
       const nextVal = Math.max(0, (existing?.value || 0) + (habit.stepValue || 1));
-      const status = evalNumericStatus(habit.goalType, nextVal, habit.targetValue, habit.minTargetValue);
+      const effTarget = existing ? finiteNumOr(existing.targetSnapshot, habit.targetValue) : habit.targetValue;
+      const effMin = existing && existing.minTargetSnapshot !== undefined ? existing.minTargetSnapshot : habit.minTargetValue;
+      const status = evalNumericStatus(habit.goalType, nextVal, effTarget, effMin);
       upsertEntry(habit, ep, status, nextVal, (status === 'DONE' || status === 'MIN_DONE') ? null : existing?.skipReason, existing?.note || '');
     }
     render();
   }
 
   function upsertEntry(habit, ep, status, value, skipReason, note) {
+    if (ep < habit.createdEpochDay && status !== 'NONE') {
+      habit.createdEpochDay = ep;
+    }
     const idx = state.entries.findIndex((e) => e.habitId === habit.id && e.epochDay === ep);
     const cleanReason = skipReason && skipReason.trim() ? skipReason.trim() : null;
     const cleanNote = (note || '').trim();
@@ -698,6 +829,8 @@
         sortOrder: h.sortOrder || 0,
         archived: !!h.archived,
         createdEpochDay: h.createdEpochDay,
+        ...(h.reminderHour != null ? { reminderHour: h.reminderHour } : {}),
+        ...(h.reminderMinute != null ? { reminderMinute: h.reminderMinute } : {}),
         progressionEnabled: !!h.progressionEnabled,
         progressionStep: h.progressionStep || 1,
         progressionThreshold: h.progressionThreshold || 14,
@@ -707,6 +840,8 @@
       pauses: state.pauses,
       skipReasons: state.skipReasons
     };
+    state.settings.lastBackupEpochDay = logicalTodayEpoch(state.settings.dayCutoffHour);
+    saveState();
     downloadText(`habittrack_backup_${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(payload, null, 2), 'application/json');
     showToast(t().backupSaved);
   }
@@ -724,61 +859,91 @@
         const idMap = new Map();
         const newHabits = [];
         let nid = 100;
+        const todayDef = logicalTodayEpoch(0);
         for (const h of root.habits) {
-          if (!h.name || !String(h.name).trim()) continue;
+          if (!h || !h.name || !String(h.name).trim()) continue;
           const id = ++nid;
-          if (h.id) idMap.set(Number(h.id), id);
+          if (h.id != null && !idMap.has(Number(h.id))) idMap.set(Number(h.id), id);
+          const rawTarget = finiteNumOr(h.targetValue, 1);
+          const rawMin = h.minTargetValue != null ? finiteNumOr(h.minTargetValue, null) : null;
+          const rawCreated = Math.trunc(finiteNumOr(h.createdEpochDay, todayDef));
+          const safeCreated = isValidEpochDay(rawCreated) ? rawCreated : todayDef;
+          const rawBase = Math.trunc(finiteNumOr(h.progressionBaselineEpochDay, safeCreated));
+          const safeBase = isValidEpochDay(rawBase) ? rawBase : safeCreated;
+          const rawHex = h.colorArgb != null ? argbLongToHex(h.colorArgb) : h.colorHex;
           newHabits.push({
             id,
             name: String(h.name).trim().slice(0, 100),
             type: h.type === 'NUMERIC' ? 'NUMERIC' : 'BOOLEAN',
             goalType: h.goalType === 'AT_MOST' ? 'AT_MOST' : 'AT_LEAST',
-            targetValue: Number(h.targetValue) >= 0 ? Number(h.targetValue) : 1,
-            minTargetValue: h.minTargetValue != null ? Number(h.minTargetValue) : null,
+            targetValue: rawTarget >= 0 ? rawTarget : 1,
+            minTargetValue: rawMin != null && rawMin >= 0 ? rawMin : null,
             minGoalLabel: String(h.minGoalLabel || '').slice(0, 100),
-            stepValue: Number(h.stepValue) > 0 ? Number(h.stepValue) : 1,
+            stepValue: finiteNumOr(h.stepValue, 1) > 0 ? finiteNumOr(h.stepValue, 1) : 1,
             unit: String(h.unit || '').slice(0, 24),
             scheduleType: ['DAILY', 'WEEKDAYS', 'TIMES_PER_WEEK', 'EVERY_N_DAYS'].includes(h.scheduleType) ? h.scheduleType : 'DAILY',
-            scheduleParam: Number(h.scheduleParam) || 127,
+            scheduleParam: Math.max(1, Math.min(365, Math.trunc(finiteNumOr(h.scheduleParam, 127)))),
             timeOfDay: ['MORNING', 'DAY', 'EVENING', 'ANYTIME'].includes(h.timeOfDay) ? h.timeOfDay : 'ANYTIME',
             category: String(h.category || '').slice(0, 32),
-            colorHex: h.colorArgb ? argbLongToHex(h.colorArgb) : (h.colorHex || '#00BFA5'),
-            sortOrder: Number(h.sortOrder) || newHabits.length,
+            colorHex: safeColorHex(rawHex, '#00BFA5'),
+            sortOrder: Math.trunc(finiteNumOr(h.sortOrder, newHabits.length)),
             archived: !!h.archived,
-            createdEpochDay: Number(h.createdEpochDay) || logicalTodayEpoch(0),
+            createdEpochDay: safeCreated,
+            reminderHour: h.reminderHour != null && Number.isFinite(Number(h.reminderHour)) ? Math.max(0, Math.min(23, Math.trunc(Number(h.reminderHour)))) : null,
+            reminderMinute: h.reminderMinute != null && Number.isFinite(Number(h.reminderMinute)) ? Math.max(0, Math.min(59, Math.trunc(Number(h.reminderMinute)))) : null,
             progressionEnabled: !!h.progressionEnabled,
-            progressionStep: Number(h.progressionStep) || 1,
-            progressionThreshold: Number(h.progressionThreshold) || 14,
-            progressionBaselineEpochDay: Number(h.progressionBaselineEpochDay) || logicalTodayEpoch(0)
+            progressionStep: finiteNumOr(h.progressionStep, 1) > 0 ? finiteNumOr(h.progressionStep, 1) : 1,
+            progressionThreshold: Math.max(1, Math.min(365, Math.trunc(finiteNumOr(h.progressionThreshold, 14)))),
+            progressionBaselineEpochDay: safeBase
           });
         }
         const newEntries = (root.entries || []).map((e) => {
+          if (!e) return null;
           const mapped = idMap.get(Number(e.habitId));
-          if (!mapped) return null;
+          const ep = Math.trunc(Number(e.epochDay));
+          if (!mapped || !isValidEpochDay(ep)) return null;
+          const tSnap = finiteNumOr(e.targetSnapshot, 1);
+          const mSnap = e.minTargetSnapshot != null ? finiteNumOr(e.minTargetSnapshot, null) : null;
           return {
             habitId: mapped,
-            epochDay: Number(e.epochDay),
-            status: e.status || 'NONE',
-            value: Number(e.value) || 0,
-            targetSnapshot: Number(e.targetSnapshot) || 1,
-            minTargetSnapshot: e.minTargetSnapshot != null ? Number(e.minTargetSnapshot) : null,
-            skipReason: e.skipReason || null,
-            note: String(e.note || '')
+            epochDay: ep,
+            status: ['NONE', 'DONE', 'MIN_DONE', 'FROZEN', 'MISSED'].includes(e.status) ? e.status : 'NONE',
+            value: Math.max(0, finiteNumOr(e.value, 0)),
+            targetSnapshot: tSnap >= 0 ? tSnap : 1,
+            minTargetSnapshot: mSnap != null && mSnap >= 0 ? mSnap : null,
+            skipReason: e.skipReason ? String(e.skipReason).trim().slice(0, 60) || null : null,
+            note: String(e.note || '').slice(0, 400)
           };
         }).filter(Boolean);
         const newPauses = (root.pauses || []).map((p) => {
+          if (!p) return null;
           const mapped = p.habitId != null ? idMap.get(Number(p.habitId)) : null;
           if (p.habitId != null && !mapped) return null;
-          return { id: ++nid, habitId: mapped, startEpochDay: Number(p.startEpochDay), endEpochDay: Number(p.endEpochDay), reason: String(p.reason || '') };
+          const s = Math.trunc(Number(p.startEpochDay));
+          const en = Math.trunc(Number(p.endEpochDay));
+          if (!isValidEpochDay(s) || !isValidEpochDay(en) || s > en) return null;
+          return { id: ++nid, habitId: mapped, startEpochDay: s, endEpochDay: en, reason: String(p.reason || '').slice(0, 80) };
         }).filter(Boolean);
-        state.nextId = nid + 10;
-        state.habits = newHabits;
-        state.entries = newEntries;
-        state.pauses = newPauses;
-        if (Array.isArray(root.skipReasons) && root.skipReasons.length) state.skipReasons = root.skipReasons;
-        saveState();
-        render();
-        showToast(`${t().importedPrefix}${newHabits.length}`);
+
+        const isEn = state.settings.language === 'en';
+        const title = isEn ? 'Restore backup?' : 'Восстановить из бэкапа?';
+        const msg = newHabits.length === 0
+          ? (isEn ? 'This file contains 0 habits. Restoring will erase all current data.' : 'В этом файле 0 привычек. Восстановление удалит все текущие данные.')
+          : (isEn
+            ? `Current data will be replaced with: ${newHabits.length} habits, ${newEntries.length} entries, ${newPauses.length} pauses.`
+            : `Текущие данные будут заменены: привычек — ${newHabits.length}, записей — ${newEntries.length}, пауз — ${newPauses.length}.`);
+        openConfirmModal(title, msg, isEn ? 'Replace' : 'Заменить', () => {
+          state.nextId = nid + 10;
+          state.habits = newHabits;
+          state.entries = newEntries;
+          state.pauses = newPauses;
+          if (Array.isArray(root.skipReasons) && root.skipReasons.length) {
+            state.skipReasons = root.skipReasons.map((r) => String(r || '').trim().slice(0, 60)).filter(Boolean);
+          }
+          saveState();
+          render();
+          showToast(`${t().importedPrefix}${newHabits.length}`);
+        });
       } catch (_) {
         showToast(t().importErr);
       }
@@ -786,10 +951,29 @@
     reader.readAsText(file);
   }
 
+  function openConfirmModal(title, message, confirmLabel, onConfirm, isDanger = false) {
+    const tr = t();
+    openModal(`
+      <div class="modal-head">
+        <h3 class="modal-title">${escHtml(title)}</h3>
+        <button type="button" class="icon-btn" id="cfClose">×</button>
+      </div>
+      <p style="margin:0 0 18px;font-size:13.5px;color:var(--muted);line-height:1.5;">${escHtml(message)}</p>
+      <div style="display:flex;gap:8px;">
+        <button type="button" class="btn-outline full-w" id="cfCancel">${tr.cancel}</button>
+        <button type="button" class="${isDanger ? 'btn-danger' : 'btn-primary'} full-w" id="cfOk">${escHtml(confirmLabel)}</button>
+      </div>
+    `, (sheet) => {
+      sheet.querySelector('#cfClose').onclick = closeModal;
+      sheet.querySelector('#cfCancel').onclick = closeModal;
+      sheet.querySelector('#cfOk').onclick = () => { closeModal(); onConfirm(); };
+    });
+  }
+
   function exportCsv() {
     const hMap = new Map(state.habits.map((h) => [h.id, h]));
     const esc = (raw) => {
-      let s = String(raw ?? '').replace(/\r?\n/g, ' ');
+      let s = String(raw ?? '').replace(/\r?\n|\r/g, ' ');
       if (s && /^[=+\-@\t\r]/.test(s)) s = "'" + s;
       return /[;",]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
     };
@@ -846,17 +1030,31 @@
     toastTimer = setTimeout(() => { el.hidden = true; }, 2600);
   }
 
-  // --- Modal Helpers ---
+  // --- Modal Helpers (with focus trap & focus restoration for a11y) ---
+  let lastFocusedEl = null;
   function openModal(html, setupFn) {
     const bd = document.getElementById('modalBackdrop');
     const sheet = document.getElementById('modalSheet');
+    if (bd.hidden) {
+      lastFocusedEl = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    }
     sheet.innerHTML = html;
+    sheet.setAttribute('tabindex', '-1');
     bd.hidden = false;
     if (setupFn) setupFn(sheet);
+    const focusables = sheet.querySelectorAll('button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])');
+    if (focusables.length) focusables[0].focus({ preventScroll: true });
+    else sheet.focus({ preventScroll: true });
   }
   function closeModal() {
-    document.getElementById('modalBackdrop').hidden = true;
+    const bd = document.getElementById('modalBackdrop');
+    if (bd.hidden) return;
+    bd.hidden = true;
     document.getElementById('modalSheet').innerHTML = '';
+    if (lastFocusedEl && typeof lastFocusedEl.focus === 'function') {
+      lastFocusedEl.focus({ preventScroll: true });
+    }
+    lastFocusedEl = null;
   }
 
   // --- Interactive 2D HSV + #HEX Color Picker Modal ---
@@ -1020,7 +1218,9 @@
 
       function renderChips() {
         stWrap.innerHTML = '';
-        const minHint = habit.minGoalLabel || (habit.minTargetValue != null ? fmtNum(habit.minTargetValue) : '');
+        const effTarget = existing ? finiteNumOr(existing.targetSnapshot, habit.targetValue) : habit.targetValue;
+        const effMin = existing && existing.minTargetSnapshot !== undefined ? existing.minTargetSnapshot : habit.minTargetValue;
+        const minHint = habit.minGoalLabel || (effMin != null ? fmtNum(effMin) : '');
         [
           ['DONE', tr.done],
           ['MIN_DONE', minHint ? `${tr.minDone} (${minHint})` : tr.minDone],
@@ -1034,8 +1234,8 @@
           b.onclick = () => {
             selStatus = code;
             if (code !== 'MISSED') selReason = null;
-            if (valInp && code === 'DONE') valInp.value = String(habit.targetValue);
-            if (valInp && code === 'MIN_DONE' && habit.minTargetValue != null) valInp.value = String(habit.minTargetValue);
+            if (valInp && code === 'DONE') valInp.value = String(effTarget);
+            if (valInp && code === 'MIN_DONE' && effMin != null) valInp.value = String(effMin);
             renderChips();
           };
           stWrap.appendChild(b);
@@ -1046,7 +1246,7 @@
           const b = document.createElement('button');
           b.type = 'button';
           b.className = 'chip' + (selReason === r ? ' active' : '');
-          b.textContent = r;
+          b.textContent = translateSkipReason(r);
           b.onclick = () => {
             if (selReason === r) selReason = null;
             else { selReason = r; if (selStatus !== 'FROZEN') selStatus = 'MISSED'; }
@@ -1080,13 +1280,22 @@
       sheet.querySelector('#daSave').onclick = () => {
         let finalVal = 0;
         let finalStatus = selStatus;
+        const effTarget = existing ? finiteNumOr(existing.targetSnapshot, habit.targetValue) : habit.targetValue;
+        const effMin = existing && existing.minTargetSnapshot !== undefined ? existing.minTargetSnapshot : habit.minTargetValue;
         if (habit.type === 'NUMERIC' && valInp) {
-          const parsed = parseFloat(valInp.value);
-          if (Number.isFinite(parsed)) {
+          const rawStr = valInp.value.trim();
+          const parsed = rawStr === '' ? NaN : parseFloat(rawStr);
+          if (selStatus === 'NONE') {
+            finalVal = 0;
+          } else if (Number.isFinite(parsed)) {
             finalVal = Math.max(0, parsed);
-            if (selStatus !== 'FROZEN' && selStatus !== 'NONE' && selStatus !== 'MISSED') {
-              finalStatus = evalNumericStatus(habit.goalType, finalVal, habit.targetValue, habit.minTargetValue);
+            if (selStatus !== 'FROZEN' && selStatus !== 'MISSED') {
+              finalStatus = evalNumericStatus(habit.goalType, finalVal, effTarget, effMin);
             }
+          } else if (selStatus === 'DONE') {
+            finalVal = effTarget;
+          } else if (selStatus === 'MIN_DONE') {
+            finalVal = effMin != null ? effMin : effTarget;
           }
         } else {
           finalVal = selStatus === 'DONE' ? habit.targetValue : (selStatus === 'MIN_DONE' ? 0.5 : 0);
@@ -1125,6 +1334,8 @@
     };
 
     function renderForm() {
+      const sheetEl = document.getElementById('modalSheet');
+      const prevScroll = sheetEl ? sheetEl.scrollTop : 0;
       openModal(`
         <div class="modal-head">
           <h3 class="modal-title">${isEdit ? tr.editHabit : tr.addHabit}</h3>
@@ -1141,6 +1352,7 @@
         <div class="field">
           <label>${tr.goalDir}</label>
           <div class="chip-row" id="heGoalRow"></div>
+          ${form.goalType === 'AT_MOST' ? `<div class="habit-sub" style="margin-top:6px;text-align:center;">${state.settings.language === 'en' ? 'Quit / Limit habits require manual check-in each day so unmarked past days do not break your streak.' : 'Дни отказа или лимита отмечайте вручную, чтобы неотмеченные прошлые дни не обрывали серию.'}</div>` : ''}
         </div>
         ${form.type === 'NUMERIC' ? `
           <div class="row-2">
@@ -1190,6 +1402,7 @@
             ` : ''}
           </div>
         ` : ''}
+        <div id="heErr" style="display:none;color:var(--missed);font-size:12.5px;font-weight:700;text-align:center;margin-top:8px;"></div>
         <div style="display:flex;gap:8px;margin-top:14px;">
           <button type="button" class="btn-outline full-w" id="heCancel">${tr.cancel}</button>
           <button type="button" class="btn-primary full-w" id="heSave">${tr.save}</button>
@@ -1199,14 +1412,20 @@
           form.name = sheet.querySelector('#heName').value;
           form.category = sheet.querySelector('#heCat').value;
           if (form.type === 'NUMERIC') {
-            form.targetValue = parseFloat(sheet.querySelector('#heTarget')?.value) || 1;
+            const rawT = sheet.querySelector('#heTarget')?.value;
+            const parsedT = rawT !== '' && rawT != null ? parseFloat(rawT) : NaN;
+            form.targetValue = Number.isFinite(parsedT) ? parsedT : 1;
             const mt = sheet.querySelector('#heMinTarget')?.value;
-            form.minTargetValue = mt !== '' && mt != null ? parseFloat(mt) : '';
-            form.stepValue = Math.max(0.1, parseFloat(sheet.querySelector('#heStep')?.value) || 1);
+            const parsedMt = mt !== '' && mt != null ? parseFloat(mt) : NaN;
+            form.minTargetValue = Number.isFinite(parsedMt) ? parsedMt : '';
+            const rawStep = parseFloat(sheet.querySelector('#heStep')?.value);
+            form.stepValue = Number.isFinite(rawStep) && rawStep > 0 ? rawStep : 1;
             form.unit = sheet.querySelector('#heUnit')?.value || '';
             if (form.progressionEnabled) {
-              form.progressionStep = Math.max(0.1, parseFloat(sheet.querySelector('#heProgStep')?.value) || 1);
-              form.progressionThreshold = Math.max(2, parseInt(sheet.querySelector('#heProgThr')?.value, 10) || 14);
+              const pStep = parseFloat(sheet.querySelector('#heProgStep')?.value);
+              form.progressionStep = Number.isFinite(pStep) && pStep > 0 ? pStep : 1;
+              const pThr = parseInt(sheet.querySelector('#heProgThr')?.value, 10);
+              form.progressionThreshold = Number.isFinite(pThr) && pThr >= 2 ? pThr : 14;
             }
           } else {
             form.minGoalLabel = sheet.querySelector('#heMinLbl')?.value || '';
@@ -1289,8 +1508,35 @@
         sheet.querySelector('#heCancel').onclick = closeModal;
         sheet.querySelector('#heSave').onclick = () => {
           pullInputs();
+          const errEl = sheet.querySelector('#heErr');
+          const showErr = (m) => { errEl.textContent = m; errEl.style.display = 'block'; };
+          const isEn = state.settings.language === 'en';
           const cleanName = form.name.trim();
           if (!cleanName) return;
+          if (form.type === 'NUMERIC') {
+            if (!Number.isFinite(form.targetValue) || form.targetValue < 0) {
+              showErr(isEn ? 'Target must be a valid number' : 'Введите корректную основную цель');
+              return;
+            }
+            if (form.goalType === 'AT_LEAST' && form.targetValue <= 0) {
+              showErr(isEn ? 'Target must be > 0 for Build habits' : 'Для цели «Выполнить» значение должно быть > 0');
+              return;
+            }
+            if (form.minTargetValue !== '' && Number.isFinite(form.minTargetValue)) {
+              if (form.minTargetValue < 0) {
+                showErr(isEn ? 'Mini-goal must be >= 0' : 'Мини-цель не может быть отрицательной');
+                return;
+              }
+              if (form.goalType === 'AT_LEAST' && form.minTargetValue >= form.targetValue) {
+                showErr(isEn ? 'Mini-goal must be smaller than main target' : 'Мини-цель должна быть меньше основной цели');
+                return;
+              }
+              if (form.goalType === 'AT_MOST' && form.minTargetValue <= form.targetValue) {
+                showErr(isEn ? 'Soft limit must be larger than main limit' : 'Мягкий лимит должен быть больше основного');
+                return;
+              }
+            }
+          }
           const param = form.scheduleType === 'WEEKDAYS' ? form.weekdayMask
             : form.scheduleType === 'TIMES_PER_WEEK' ? form.timesPerWeek
             : form.scheduleType === 'EVERY_N_DAYS' ? form.everyNDays : 127;
@@ -1308,10 +1554,12 @@
             scheduleParam: param,
             timeOfDay: form.timeOfDay,
             category: form.category.trim(),
-            colorHex: form.colorHex,
+            colorHex: safeColorHex(form.colorHex, '#00BFA5'),
             sortOrder: isEdit ? habit.sortOrder : state.habits.length,
             archived: isEdit ? habit.archived : false,
             createdEpochDay: isEdit ? habit.createdEpochDay : todayEp,
+            ...(isEdit && habit.reminderHour != null ? { reminderHour: habit.reminderHour } : {}),
+            ...(isEdit && habit.reminderMinute != null ? { reminderMinute: habit.reminderMinute } : {}),
             progressionEnabled: form.type === 'NUMERIC' && form.progressionEnabled,
             progressionStep: form.progressionStep,
             progressionThreshold: form.progressionThreshold,
@@ -1325,6 +1573,7 @@
           }
           saveState(); closeModal(); render();
         };
+        if (prevScroll > 0) sheet.scrollTop = prevScroll;
       });
     }
     renderForm();
@@ -1375,7 +1624,8 @@
     }
 
     const scheduledToday = activeItems.filter((x) => isScheduledOn(x.habit, todayEp)).length;
-    const doneToday = activeItems.filter((x) => x.todayStatus === 'DONE' || x.todayStatus === 'MIN_DONE').length;
+    const doneToday = activeItems.filter((x) => isScheduledOn(x.habit, todayEp) && (x.todayStatus === 'DONE' || x.todayStatus === 'MIN_DONE')).length;
+    const bonusToday = activeItems.filter((x) => !isScheduledOn(x.habit, todayEp) && (x.todayStatus === 'DONE' || x.todayStatus === 'MIN_DONE')).length;
     const pct = scheduledToday > 0 ? Math.min(100, Math.round((doneToday / scheduledToday) * 100)) : 0;
 
     // Hero Summary Card
@@ -1390,7 +1640,7 @@
       </div>
       <div class="progress-row">
         <span>${tr.todayProgress}</span>
-        <span class="pill-badge">${doneToday} / ${scheduledToday}</span>
+        <span class="pill-badge">${doneToday} / ${scheduledToday}${bonusToday > 0 ? ` (+${bonusToday})` : ''}</span>
       </div>
       <div class="progress-track"><div class="progress-fill" style="width:${pct}%"></div></div>
     `;
@@ -1490,10 +1740,11 @@
       group.forEach(({ habit, stats, todayValue }) => {
         const card = document.createElement('div');
         card.className = 'card glass-surface';
-        const col = habit.colorHex || '#00BFA5';
+        const col = safeColorHex(habit.colorHex, '#00BFA5');
         const sUnit = stats.streak.inWeeks ? tr.weeksShort : tr.daysShort;
+        const minLblShort = state.settings.language === 'en' ? 'min' : 'мин.';
         const sub = habit.type === 'NUMERIC'
-          ? `${fmtNum(todayValue)} / ${habit.goalType === 'AT_MOST' ? '≤ ' : ''}${fmtNum(habit.targetValue)} ${habit.unit || ''}${habit.minTargetValue != null ? ` · мин. ${fmtNum(habit.minTargetValue)}` : ''}`
+          ? `${fmtNum(todayValue)} / ${habit.goalType === 'AT_MOST' ? '≤ ' : ''}${fmtNum(habit.targetValue)} ${habit.unit || ''}${habit.minTargetValue != null ? ` · ${minLblShort} ${fmtNum(habit.minTargetValue)}` : ''}`
           : `${tr.streakCur}: ${stats.streak.current} ${sUnit}`;
 
         card.innerHTML = `
@@ -1528,6 +1779,7 @@
             const btn = document.createElement('button');
             btn.type = 'button';
             btn.disabled = future;
+            btn.setAttribute('aria-label', `${habit.name}, ${fmtCisDate(ep)}, ${st}`);
             btn.className = 'bubble' + (future ? ' future' : '') + (ep === todayEp && st === 'NONE' ? ' today-ring' : '');
             if (ep === todayEp && st === 'NONE') btn.style.borderColor = col;
 
@@ -1554,17 +1806,25 @@
                 btn.style.opacity = '0.45';
               }
 
-              // Short tap = quick toggle, Long-press or Right-click = Day Action Sheet
-              let pressTimer = null, longFired = false;
+              // Short tap = quick toggle, Long-press (cancelled on scroll move > 8px) or Right-click = Day Action Sheet
+              let pressTimer = null, longFired = false, startX = 0, startY = 0;
               btn.addEventListener('pointerdown', (ev) => {
                 if (ev.button === 2) return;
                 longFired = false;
+                startX = ev.clientX;
+                startY = ev.clientY;
                 pressTimer = setTimeout(() => { longFired = true; openDayActionModal(habit, ep); }, 420);
               });
-              btn.addEventListener('pointerup', () => clearTimeout(pressTimer));
-              btn.addEventListener('pointercancel', () => clearTimeout(pressTimer));
+              btn.addEventListener('pointermove', (ev) => {
+                if (pressTimer && (Math.abs(ev.clientX - startX) > 8 || Math.abs(ev.clientY - startY) > 8)) {
+                  clearTimeout(pressTimer);
+                  pressTimer = null;
+                }
+              });
+              btn.addEventListener('pointerup', () => { clearTimeout(pressTimer); pressTimer = null; });
+              btn.addEventListener('pointercancel', () => { clearTimeout(pressTimer); pressTimer = null; });
               btn.addEventListener('click', () => { if (!longFired) quickTapDay(habit.id, ep); });
-              btn.addEventListener('contextmenu', (ev) => { ev.preventDefault(); clearTimeout(pressTimer); openDayActionModal(habit, ep); });
+              btn.addEventListener('contextmenu', (ev) => { ev.preventDefault(); clearTimeout(pressTimer); pressTimer = null; openDayActionModal(habit, ep); });
             }
             row.appendChild(btn);
           }
@@ -1583,7 +1843,7 @@
     const grid = document.createElement('div');
     grid.className = 'heatmap-grid';
     const firstMon = startOfIsoWeek(todayEp) - (weeks - 1) * 7;
-    const col = habit.colorHex || '#00BFA5';
+    const col = safeColorHex(habit.colorHex, '#00BFA5');
     for (let w = 0; w < weeks; w++) {
       for (let d = 0; d < 7; d++) {
         const ep = firstMon + w * 7 + d;
@@ -1609,7 +1869,7 @@
   function renderHabitDetail(view, item, todayEp) {
     const tr = t();
     const { habit, stats } = item;
-    const col = habit.colorHex || '#00BFA5';
+    const col = safeColorHex(habit.colorHex, '#00BFA5');
     const unit = stats.streak.inWeeks ? tr.weeksShort : tr.daysShort;
 
     const top = document.createElement('div');
@@ -1623,9 +1883,19 @@
     top.querySelector('#dtBack').onclick = () => { detailHabitId = null; render(); };
     top.querySelector('#dtEdit').onclick = () => openHabitEditorModal(habit);
     top.querySelector('#dtDel').onclick = () => {
-      state.habits = state.habits.filter((h) => h.id !== habit.id);
-      state.entries = state.entries.filter((e) => e.habitId !== habit.id);
-      detailHabitId = null; saveState(); render();
+      const isEn = state.settings.language === 'en';
+      openConfirmModal(
+        isEn ? 'Delete habit?' : 'Удалить привычку?',
+        isEn ? 'All history and pauses for this habit will be permanently deleted.' : 'Вся история и паузы этой привычки будут удалены безвозвратно.',
+        tr.delete,
+        () => {
+          state.habits = state.habits.filter((h) => h.id !== habit.id);
+          state.entries = state.entries.filter((e) => e.habitId !== habit.id);
+          state.pauses = state.pauses.filter((p) => p.habitId !== habit.id);
+          detailHabitId = null; saveState(); render();
+        },
+        true
+      );
     };
     view.appendChild(top);
 
@@ -1644,6 +1914,14 @@
       <div class="kpi-pill glass-surface"><div class="kpi-val">${stats.rate90}%</div><div class="kpi-lbl">${tr.r90}</div></div>
     `;
     view.appendChild(kpi2);
+
+    const kpi3 = document.createElement('div'); kpi3.className = 'kpi-grid';
+    kpi3.innerHTML = `
+      <div class="kpi-pill glass-surface"><div class="kpi-val" style="color:var(--done);">${stats.totalDone}</div><div class="kpi-lbl">${tr.done}</div></div>
+      <div class="kpi-pill glass-surface"><div class="kpi-val" style="color:var(--min);">${stats.totalMin}</div><div class="kpi-lbl">${tr.minDone}</div></div>
+      <div class="kpi-pill glass-surface"><div class="kpi-val" style="color:var(--frozen);">${stats.totalFrozen}</div><div class="kpi-lbl">${tr.frozen}</div></div>
+    `;
+    view.appendChild(kpi3);
 
     // Interactive Monthly Calendar (Mon..Sun)
     const todayObj = epochDayToDateObj(todayEp);
@@ -1674,6 +1952,7 @@
       const b = document.createElement('button');
       b.type = 'button'; b.className = 'cal-cell' + (ep > todayEp ? ' future' : '');
       b.disabled = ep > todayEp;
+      b.setAttribute('aria-label', `${fmtCisDate(ep)}, ${st}`);
       b.textContent = String(d);
       if (st === 'DONE') { b.style.background = col; b.style.color = contrastText(col); }
       else if (st === 'MIN_DONE') { b.style.background = 'rgba(245,158,11,0.28)'; b.style.color = 'var(--min)'; }
@@ -1694,6 +1973,15 @@
 
     // Weekday Bar Chart
     view.appendChild(buildBarChartCard(tr.weekdayChart, stats.weekdayRates, col));
+
+    // Skip reasons breakdown (parity with Android HabitDetailScreen)
+    const srCard = document.createElement('div');
+    srCard.className = 'card glass-surface';
+    srCard.innerHTML = `<div style="font-weight:700;margin-bottom:8px;">${tr.skipChart}</div>` +
+      (stats.skipReasons.length
+        ? stats.skipReasons.map(([r, c]) => `<div style="display:flex;justify-content:space-between;padding:4px 0;"><span>${escHtml(translateSkipReason(r))}</span><strong style="color:var(--missed);">${c}×</strong></div>`).join('')
+        : `<div class="habit-sub">${tr.noSkip}</div>`);
+    view.appendChild(srCard);
 
     // Archive button
     const arch = document.createElement('button');
@@ -1721,7 +2009,7 @@
     const avg = (arr) => arr.length ? Math.round(arr.reduce((a, b) => a + b, 0) / arr.length) : 0;
     const avgScore = avg(activeItems.map((x) => x.stats.scorePct));
     const schedToday = activeItems.filter((x) => isScheduledOn(x.habit, todayEp)).length;
-    const doneToday = activeItems.filter((x) => x.todayStatus === 'DONE' || x.todayStatus === 'MIN_DONE').length;
+    const doneToday = activeItems.filter((x) => isScheduledOn(x.habit, todayEp) && (x.todayStatus === 'DONE' || x.todayStatus === 'MIN_DONE')).length;
 
     const k1 = document.createElement('div'); k1.className = 'kpi-grid';
     k1.innerHTML = `
@@ -1740,12 +2028,12 @@
     const topReasons = [...rMap.entries()].sort((a, b) => b[1] - a[1]);
     const rc = document.createElement('div'); rc.className = 'card glass-surface';
     rc.innerHTML = `<div style="font-weight:700;margin-bottom:8px;">${tr.skipChart}</div>` +
-      (topReasons.length ? topReasons.slice(0, 6).map(([r, c]) => `<div style="display:flex;justify-content:space-between;padding:4px 0;"><span>${escHtml(r)}</span><strong style="color:var(--missed);">${c}×</strong></div>`).join('') : `<div class="habit-sub">${tr.noSkip}</div>`);
+      (topReasons.length ? topReasons.slice(0, 6).map(([r, c]) => `<div style="display:flex;justify-content:space-between;padding:4px 0;"><span>${escHtml(translateSkipReason(r))}</span><strong style="color:var(--missed);">${c}×</strong></div>`).join('') : `<div class="habit-sub">${tr.noSkip}</div>`);
     view.appendChild(rc);
 
     // Ranked habits
     [...activeItems].sort((a, b) => b.stats.scorePct - a.stats.scorePct).forEach(({ habit, stats }) => {
-      const col = habit.colorHex || '#00BFA5';
+      const col = safeColorHex(habit.colorHex, '#00BFA5');
       const u = stats.streak.inWeeks ? tr.weeksShort : tr.daysShort;
       const c = document.createElement('div'); c.className = 'card glass-surface'; c.style.cursor = 'pointer';
       c.innerHTML = `
@@ -1825,7 +2113,16 @@
             <button type="button" class="btn-danger" style="padding:6px 12px;">×</button>
           </div>
         `;
-        row.querySelector('button').onclick = () => { state.pauses = state.pauses.filter((x) => x.id !== p.id); saveState(); render(); };
+        row.querySelector('button').onclick = () => {
+          const isEn = state.settings.language === 'en';
+          openConfirmModal(
+            isEn ? 'Delete pause?' : 'Удалить паузу?',
+            isEn ? 'Days in this period will no longer be frozen.' : 'Дни этого периода перестанут быть замороженными.',
+            tr.delete,
+            () => { state.pauses = state.pauses.filter((x) => x.id !== p.id); saveState(); render(); },
+            true
+          );
+        };
         view.appendChild(row);
       });
     }
@@ -1938,7 +2235,13 @@
     const g3 = elDiv('group-stack');
     const cBk = elDiv('card glass-surface');
     cBk.style.cssText = 'display:flex;flex-direction:column;gap:8px;';
+    const lastBk = state.settings.lastBackupEpochDay;
+    const isEn = state.settings.language === 'en';
+    const bkHint = lastBk
+      ? `${isEn ? 'Last backup' : 'Последний бэкап'}: ${fmtCisDate(lastBk)}`
+      : (isEn ? 'No backup created yet' : 'Резервная копия ещё не создавалась');
     cBk.innerHTML = `
+      <div class="habit-sub" style="text-align:center;margin-bottom:4px;">${bkHint}</div>
       <button type="button" class="btn-tonal full-w" id="bkExpJ">${tr.exportJson}</button>
       <button type="button" class="btn-outline full-w" id="bkImpJ">${tr.importJson}</button>
       <button type="button" class="btn-outline full-w" id="bkExpC">${tr.exportCsv}</button>
@@ -1959,7 +2262,21 @@
         r.style.cssText = 'display:flex;align-items:center;gap:8px;padding:4px 0;';
         r.innerHTML = `<span style="flex:1;font-weight:600;">${escHtml(h.name)}</span><button type="button" class="chip" id="arR">${tr.restore}</button><button type="button" class="chip" style="color:var(--missed);" id="arD">${tr.delete}</button>`;
         r.querySelector('#arR').onclick = () => { h.archived = false; saveState(); render(); };
-        r.querySelector('#arD').onclick = () => { state.habits = state.habits.filter((x) => x.id !== h.id); state.entries = state.entries.filter((e) => e.habitId !== h.id); saveState(); render(); };
+        r.querySelector('#arD').onclick = () => {
+          const isEn = state.settings.language === 'en';
+          openConfirmModal(
+            isEn ? 'Delete habit?' : 'Удалить привычку?',
+            isEn ? 'All history and pauses for this habit will be permanently deleted.' : 'Вся история и паузы этой привычки будут удалены безвозвратно.',
+            tr.delete,
+            () => {
+              state.habits = state.habits.filter((x) => x.id !== h.id);
+              state.entries = state.entries.filter((e) => e.habitId !== h.id);
+              state.pauses = state.pauses.filter((p) => p.habitId !== h.id);
+              saveState(); render();
+            },
+            true
+          );
+        };
         cArch.appendChild(r);
       });
     }
@@ -2040,8 +2357,9 @@
 
     // Sidebar progress widget
     const schedT = activeItems.filter((x) => isScheduledOn(x.habit, todayEp)).length;
-    const doneT = activeItems.filter((x) => x.todayStatus === 'DONE' || x.todayStatus === 'MIN_DONE').length;
-    const pctT = schedT > 0 ? Math.round((doneT / schedT) * 100) : 0;
+    const doneT = activeItems.filter((x) => isScheduledOn(x.habit, todayEp) && (x.todayStatus === 'DONE' || x.todayStatus === 'MIN_DONE')).length;
+    const pctT = schedT > 0 ? Math.min(100, Math.round((doneT / schedT) * 100)) : 0;
+    lastRenderedTodayEp = todayEp;
     document.getElementById('sidebarProgress').innerHTML = `
       <div style="display:flex;justify-content:space-between;font-size:12px;font-weight:700;margin-bottom:6px;">
         <span>${tr.todayProgress}</span><span style="color:var(--accent);">${doneT}/${schedT}</span>
@@ -2074,7 +2392,22 @@
   document.getElementById('sidebarAddBtn').onclick = () => openHabitEditorModal(null);
   document.getElementById('mobileFab').onclick = () => openHabitEditorModal(null);
   document.getElementById('modalBackdrop').onclick = (e) => { if (e.target.id === 'modalBackdrop') closeModal(); };
-  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeModal(); });
+  document.addEventListener('keydown', (e) => {
+    const bd = document.getElementById('modalBackdrop');
+    if (bd.hidden) return;
+    if (e.key === 'Escape') { closeModal(); return; }
+    if (e.key === 'Tab') {
+      const sheet = document.getElementById('modalSheet');
+      const focusables = [...sheet.querySelectorAll('button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])')];
+      if (!focusables.length) return;
+      const first = focusables[0], last = focusables[focusables.length - 1];
+      if (e.shiftKey && (document.activeElement === first || document.activeElement === sheet)) {
+        e.preventDefault(); last.focus();
+      } else if (!e.shiftKey && document.activeElement === last) {
+        e.preventDefault(); first.focus();
+      }
+    }
+  });
   document.getElementById('jsonImportInput').onchange = (e) => {
     if (e.target.files && e.target.files[0]) importBackupJson(e.target.files[0]);
     e.target.value = '';
@@ -2082,6 +2415,14 @@
 
   if (window.matchMedia) {
     window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyTheme);
+  }
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden && logicalTodayEpoch(state.settings.dayCutoffHour) !== lastRenderedTodayEp) {
+      render();
+    }
+  });
+  if (navigator.storage && navigator.storage.persist) {
+    navigator.storage.persist().catch(() => {});
   }
   if ('serviceWorker' in navigator) {
     window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(() => {}));

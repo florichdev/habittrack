@@ -42,6 +42,7 @@ import ru.florichdev.habits.domain.model.Habit
 import ru.florichdev.habits.domain.model.HabitEntry
 import ru.florichdev.habits.domain.model.HabitType
 import ru.florichdev.habits.ui.i18n.LocalStrings
+import ru.florichdev.habits.ui.i18n.translateDefaultSkipReason
 import ru.florichdev.habits.ui.theme.LocalSemanticColors
 import ru.florichdev.habits.ui.util.DateFormatting
 import java.time.LocalDate
@@ -128,11 +129,14 @@ fun DayActionSheet(
                     onClick = {
                         selectedStatus = DayStatus.DONE
                         selectedReason = null
-                        if (habit.type == HabitType.NUMERIC) valueText = formatNumClean(habit.targetValue)
+                        if (habit.type == HabitType.NUMERIC) {
+                            valueText = formatNumClean(entry?.targetSnapshot ?: habit.targetValue)
+                        }
                     }
                 )
+                val effMin = entry?.minTargetSnapshot ?: habit.minTargetValue
                 val suffix = habit.minGoalLabel.takeIf { it.isNotBlank() }?.let { " ($it)" }
-                    ?: habit.minTargetValue?.let { " (${formatNumClean(it)})" }
+                    ?: effMin?.let { " (${formatNumClean(it)})" }
                     ?: ""
                 LiquidPillChip(
                     text = "${strings.statusMin}$suffix",
@@ -141,8 +145,8 @@ fun DayActionSheet(
                     onClick = {
                         selectedStatus = DayStatus.MIN_DONE
                         selectedReason = null
-                        if (habit.type == HabitType.NUMERIC && habit.minTargetValue != null) {
-                            valueText = formatNumClean(habit.minTargetValue)
+                        if (habit.type == HabitType.NUMERIC && effMin != null) {
+                            valueText = formatNumClean(effMin)
                         }
                     }
                 )
@@ -215,7 +219,7 @@ fun DayActionSheet(
             ) {
                 skipReasons.forEach { reason ->
                     LiquidPillChip(
-                        text = reason,
+                        text = strings.translateDefaultSkipReason(reason),
                         selected = selectedReason == reason,
                         selectedColor = sem.missed,
                         onClick = {

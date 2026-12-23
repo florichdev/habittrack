@@ -282,7 +282,7 @@ fun LiquidGlassBackdrop(modifier: Modifier = Modifier) {
             val primaryOrbAlpha = (if (tokens.isDark) 0.34f else 0.26f) * orbScale
             val secondaryOrbAlpha = (if (tokens.isDark) 0.26f else 0.20f) * orbScale
             val accentColor = cs.primary
-            val complementColor = if (tokens.isDark) Color(0xFF6366F1) else Color(0xFF6366F1)
+            val complementColor = Color(0xFF6366F1)
 
             Canvas(modifier = Modifier.fillMaxSize()) {
                 val w = size.width

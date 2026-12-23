@@ -14,7 +14,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         SkipReasonEntity::class
     ],
     version = 1,
-    exportSchema = false
+    exportSchema = true
 )
 abstract class HabitsDatabase : RoomDatabase() {
     abstract fun habitDao(): HabitDao
@@ -33,7 +33,12 @@ abstract class HabitsDatabase : RoomDatabase() {
             ).addCallback(object : Callback() {
                 override fun onCreate(db: SupportSQLiteDatabase) {
                     super.onCreate(db)
-                    val defaults = listOf("Устал", "Болел", "Забыл", "Не было времени")
+                    val isRuSys = java.util.Locale.getDefault().language in setOf("ru", "uk", "be", "kk")
+                    val defaults = if (isRuSys) {
+                        listOf("Устал", "Болел", "Забыл", "Не было времени")
+                    } else {
+                        listOf("Tired", "Sick", "Forgot", "No time")
+                    }
                     defaults.forEach { reason ->
                         db.execSQL(
                             "INSERT OR IGNORE INTO skip_reasons(label) VALUES (?)",

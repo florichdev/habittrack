@@ -24,6 +24,7 @@ import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -56,6 +57,7 @@ import ru.florichdev.habits.ui.components.WeekdayBarChart
 import ru.florichdev.habits.ui.components.YearHeatmapView
 import ru.florichdev.habits.ui.components.liquidGlassSurface
 import ru.florichdev.habits.ui.i18n.LocalStrings
+import ru.florichdev.habits.ui.i18n.translateDefaultSkipReason
 import ru.florichdev.habits.ui.theme.LocalSemanticColors
 import ru.florichdev.habits.ui.theme.LocalUiTokens
 import ru.florichdev.habits.ui.theme.contrastingOnColor
@@ -97,6 +99,7 @@ fun HabitDetailScreen(
         ) {
             Box(
                 modifier = Modifier
+                    .minimumInteractiveComponentSize()
                     .size(40.dp)
                     .liquidGlassSurface(shape = CircleShape, baseColor = sem.cardSurface)
                     .clickable(onClick = onBack),
@@ -104,7 +107,7 @@ fun HabitDetailScreen(
             ) {
                 Icon(
                     Icons.AutoMirrored.Rounded.ArrowBack,
-                    contentDescription = null,
+                    contentDescription = if (strings.appTitle == "HabitTrack") "Back" else "Назад",
                     tint = MaterialTheme.colorScheme.onSurface
                 )
             }
@@ -118,6 +121,7 @@ fun HabitDetailScreen(
             )
             Box(
                 modifier = Modifier
+                    .minimumInteractiveComponentSize()
                     .size(40.dp)
                     .liquidGlassSurface(shape = CircleShape, baseColor = sem.cardSurface)
                     .clickable(onClick = onEdit),
@@ -132,6 +136,7 @@ fun HabitDetailScreen(
             }
             Box(
                 modifier = Modifier
+                    .minimumInteractiveComponentSize()
                     .size(40.dp)
                     .liquidGlassSurface(shape = CircleShape, baseColor = sem.cardSurface)
                     .clickable { showDeleteDialog = true },
@@ -193,7 +198,11 @@ fun HabitDetailScreen(
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     IconButton(onClick = { displayedMonth = displayedMonth.minusMonths(1) }) {
-                        Icon(Icons.AutoMirrored.Rounded.KeyboardArrowLeft, contentDescription = null, tint = MaterialTheme.colorScheme.onSurface)
+                        Icon(
+                            Icons.AutoMirrored.Rounded.KeyboardArrowLeft,
+                            contentDescription = if (strings.appTitle == "HabitTrack") "Previous month" else "Предыдущий месяц",
+                            tint = MaterialTheme.colorScheme.onSurface
+                        )
                     }
                     Text(
                         text = "${strings.monthNames[displayedMonth.monthValue - 1]} ${displayedMonth.year}",
@@ -201,7 +210,11 @@ fun HabitDetailScreen(
                         color = MaterialTheme.colorScheme.onSurface
                     )
                     IconButton(onClick = { displayedMonth = displayedMonth.plusMonths(1) }) {
-                        Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurface)
+                        Icon(
+                            Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                            contentDescription = if (strings.appTitle == "HabitTrack") "Next month" else "Следующий месяц",
+                            tint = MaterialTheme.colorScheme.onSurface
+                        )
                     }
                 }
 
@@ -329,7 +342,7 @@ fun HabitDetailScreen(
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
                             Text(
-                                reason,
+                                strings.translateDefaultSkipReason(reason),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurface
                             )

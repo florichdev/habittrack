@@ -34,6 +34,7 @@ import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.contentColorFor
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -265,241 +266,6 @@ fun ExpressiveSectionHeader(text: String, modifier: Modifier = Modifier, centere
     )
 }
 
-/**
- * Full-pill Liquid Glass chip matching the iOS PWA aesthetic (replaces boxy Material 3 FilterChips).
- */
-@Composable
-fun GlassPillChip(
-    label: String,
-    selected: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    selectedColor: Color = MaterialTheme.colorScheme.primary,
-    selectedTextColor: Color = contrastingOnColor(selectedColor)
-) {
-    val tokens = LocalUiTokens.current
-    val cs = MaterialTheme.colorScheme
-    val sem = LocalSemanticColors.current
-
-    val bgColor = if (selected) {
-        selectedColor
-    } else {
-        cs.surfaceContainerHigh.copy(alpha = if (tokens.isDark) 0.58f else 0.78f)
-    }
-    val rimColor = if (selected) {
-        selectedColor
-    } else if (tokens.isDark) {
-        Color.White.copy(alpha = 0.14f * tokens.glassIntensity + 0.08f)
-    } else {
-        sem.subtleOutline.copy(alpha = 0.90f)
-    }
-    val txtColor = if (selected) selectedTextColor else cs.onSurface
-
-    Box(
-        modifier = modifier
-            .clip(CircleShape)
-            .background(bgColor)
-            .border(width = 1.dp, color = rimColor, shape = CircleShape)
-            .clickable(role = Role.Button, onClick = onClick)
-            .padding(horizontal = 15.dp, vertical = 8.dp),
-        contentAlignment = Alignment.Center
-    ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelLarge,
-            color = txtColor,
-            fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
-            maxLines = 1,
-            softWrap = false,
-            overflow = TextOverflow.Ellipsis
-        )
-    }
-}
-
-/**
- * Circular frosted Liquid Glass icon button (38dp) for navigation arrows, back, edit, delete.
- */
-@Composable
-fun GlassCircleIconButton(
-    icon: ImageVector,
-    contentDescription: String?,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    enabled: Boolean = true,
-    tint: Color = MaterialTheme.colorScheme.onSurface,
-    containerColor: Color = MaterialTheme.colorScheme.surfaceContainerHigh
-) {
-    Box(
-        modifier = modifier
-            .size(38.dp)
-            .alpha(if (enabled) 1f else 0.35f)
-            .liquidGlassSurface(shape = CircleShape, baseColor = containerColor)
-            .clickable(enabled = enabled, role = Role.Button, onClick = onClick),
-        contentAlignment = Alignment.Center
-    ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = contentDescription,
-            tint = tint,
-            modifier = Modifier.size(20.dp)
-        )
-    }
-}
-
-/**
- * Icon-only floating Liquid Glass bottom navigation pill (0%..100% glass safe, zero labels, zero jumping).
- */
-@Composable
-fun LiquidGlassBottomBar(
-    selectedIndex: Int,
-    descriptions: List<String>,
-    onSelect: (Int) -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val cs = MaterialTheme.colorScheme
-    val tokens = LocalUiTokens.current
-    val haptic = LocalHapticFeedback.current
-
-    Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .navigationBarsPadding()
-            .padding(horizontal = 24.dp, vertical = 10.dp),
-        contentAlignment = Alignment.Center
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(60.dp)
-                .liquidGlassSurface(
-                    shape = CircleShape,
-                    baseColor = cs.surfaceContainerHigh
-                )
-                .padding(horizontal = 8.dp, vertical = 6.dp),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            for (index in 0..3) {
-                val isSelected = selectedIndex == index
-                val pillBg by animateColorAsState(
-                    targetValue = if (isSelected) {
-                        cs.primary.copy(alpha = if (tokens.isDark) 0.22f else 0.16f)
-                    } else {
-                        Color.Transparent
-                    },
-                    label = "navPillBg"
-                )
-                val iconTint by animateColorAsState(
-                    targetValue = if (isSelected) cs.primary else cs.onSurfaceVariant,
-                    label = "navIconTint"
-                )
-                val desc = descriptions.getOrElse(index) { "" }
-
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxHeight()
-                        .clip(CircleShape)
-                        .background(pillBg)
-                        .semantics {
-                            contentDescription = desc
-                            selected = isSelected
-                        }
-                        .clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null,
-                            role = Role.Tab
-                        ) {
-                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            onSelect(index)
-                        },
-                    contentAlignment = Alignment.Center
-                ) {
-                    NavTabGlyph(index = index, color = iconTint, active = isSelected)
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun NavTabGlyph(index: Int, color: Color, active: Boolean) {
-    val strokeW = if (active) 2.5.dp else 2.0.dp
-    Canvas(modifier = Modifier.size(23.dp)) {
-        val w = size.width
-        val h = size.height
-        val sw = strokeW.toPx()
-        when (index) {
-            // 0: Today / Habits — clean circle with bold checkmark
-            0 -> {
-                drawCircle(
-                    color = color,
-                    radius = w * 0.43f,
-                    center = Offset(w * 0.5f, h * 0.5f),
-                    style = Stroke(width = sw)
-                )
-                val p = Path().apply {
-                    moveTo(w * 0.30f, h * 0.52f)
-                    lineTo(w * 0.44f, h * 0.65f)
-                    lineTo(w * 0.71f, h * 0.37f)
-                }
-                drawPath(
-                    path = p,
-                    color = color,
-                    style = Stroke(width = sw, cap = StrokeCap.Round, join = StrokeJoin.Round)
-                )
-            }
-            // 1: Stats — 3 crisp rounded vertical bars
-            1 -> {
-                val barW = w * 0.19f
-                val r = CornerRadius(barW * 0.5f, barW * 0.5f)
-                val base = h * 0.86f
-                drawRoundRect(color, Offset(w * 0.14f, h * 0.48f), Size(barW, base - h * 0.48f), r)
-                drawRoundRect(color, Offset(w * 0.405f, h * 0.18f), Size(barW, base - h * 0.18f), r)
-                drawRoundRect(color, Offset(w * 0.67f, h * 0.34f), Size(barW, base - h * 0.34f), r)
-            }
-            // 2: Pauses / Vacation — crisp 6-branch snowflake
-            2 -> {
-                val cx = w * 0.5f
-                val cy = h * 0.5f
-                val rad = w * 0.42f
-                for (i in 0 until 6) {
-                    val a = (i * 60.0 - 90.0) * PI / 180.0
-                    val ex = cx + cos(a).toFloat() * rad
-                    val ey = cy + sin(a).toFloat() * rad
-                    drawLine(color, Offset(cx, cy), Offset(ex, ey), strokeWidth = sw * 0.9f, cap = StrokeCap.Round)
-                    val bx = cx + cos(a).toFloat() * (rad * 0.62f)
-                    val by = cy + sin(a).toFloat() * (rad * 0.62f)
-                    val wing = rad * 0.28f
-                    for (side in listOf(-1, 1)) {
-                        val wa = a + side * (40.0 * PI / 180.0)
-                        drawLine(
-                            color,
-                            Offset(bx, by),
-                            Offset(bx + cos(wa).toFloat() * wing, by + sin(wa).toFloat() * wing),
-                            strokeWidth = sw * 0.72f,
-                            cap = StrokeCap.Round
-                        )
-                    }
-                }
-            }
-            // 3: Settings — sleek 3-line sliders icon (modern iOS / Material aesthetic)
-            else -> {
-                val ys = listOf(h * 0.25f, h * 0.50f, h * 0.75f)
-                val knobs = listOf(w * 0.34f, w * 0.68f, w * 0.42f)
-                val kr = w * 0.115f
-                for (i in 0..2) {
-                    val y = ys[i]
-                    val kx = knobs[i]
-                    drawLine(color, Offset(w * 0.12f, y), Offset(kx - kr, y), strokeWidth = sw * 0.9f, cap = StrokeCap.Round)
-                    drawLine(color, Offset(kx + kr, y), Offset(w * 0.88f, y), strokeWidth = sw * 0.9f, cap = StrokeCap.Round)
-                    drawCircle(color, radius = kr, center = Offset(kx, y), style = Stroke(width = sw * 0.95f))
-                }
-            }
-        }
-    }
-}
-
 @Composable
 fun ExpressiveIconBadge(
     icon: ImageVector,
@@ -559,9 +325,22 @@ fun HabitDayBubble(
         else -> if (isToday) accentColor else Color.White.copy(alpha = if (tokens.isDark) 0.08f * tokens.glassIntensity else 0.45f * tokens.glassIntensity)
     }
 
-    val sizeMod = if (size != null) modifier.size(size) else modifier.height(tokens.bubbleSize)
+    val strings = LocalStrings.current
+    val statusDesc = when (status) {
+        DayStatus.DONE -> strings.statusDone
+        DayStatus.MIN_DONE -> strings.statusMin
+        DayStatus.FROZEN -> strings.statusFrozen
+        DayStatus.MISSED -> strings.statusMissed
+        DayStatus.NONE -> if (isScheduled) strings.tabToday else ""
+    }
+    val sizeMod = if (size != null) modifier.minimumInteractiveComponentSize().size(size) else modifier.minimumInteractiveComponentSize().height(tokens.bubbleSize)
     Box(
         modifier = sizeMod
+            .semantics {
+                if (statusDesc.isNotEmpty()) {
+                    contentDescription = if (numericText != null) "$statusDesc ($numericText)" else statusDesc
+                }
+            }
             .alpha(if (isFuture) 0.42f else 1f)
             .clip(shape)
             .background(fillColor)
@@ -688,6 +467,15 @@ fun YearHeatmapView(
     val currentWeekMonday = LogicalClock.startOfIsoWeek(today)
     val firstMonday = currentWeekMonday.minusWeeks((weeksCount - 1).toLong())
     val todayEpoch = today.toEpochDay()
+    val firstMondayEpoch = firstMonday.toEpochDay()
+
+    val gridStatuses = remember(habit, entriesByDay, pauses, firstMondayEpoch, todayEpoch, weeksCount) {
+        Array(weeksCount * 7) { idx ->
+            val ep = firstMondayEpoch + idx
+            if (ep > todayEpoch) null
+            else ScheduleEvaluator.resolveDayStatus(habit, ep, entriesByDay[ep], pauses)
+        }
+    }
 
     val cellSizeDp = 11.dp
     val gapDp = 3.dp
@@ -708,11 +496,7 @@ fun YearHeatmapView(
 
             for (w in 0 until weeksCount) {
                 for (d in 0..6) {
-                    val date = firstMonday.plusDays((w * 7 + d).toLong())
-                    val ep = date.toEpochDay()
-                    if (ep > todayEpoch) continue
-
-                    val status = ScheduleEvaluator.resolveDayStatus(habit, ep, entriesByDay[ep], pauses)
+                    val status = gridStatuses[w * 7 + d] ?: continue
                     val color = when (status) {
                         DayStatus.DONE -> accent
                         DayStatus.MIN_DONE -> sem.minDone

@@ -557,7 +557,7 @@ fun resolveStrings(lang: AppLanguage): AppStrings {
     return when (lang) {
         AppLanguage.RU -> RuStrings
         AppLanguage.EN -> EnStrings
-        AppLanguage.SYSTEM -> if (Locale.getDefault().language == "en") EnStrings else RuStrings
+        AppLanguage.SYSTEM -> if (Locale.getDefault().language in setOf("ru", "uk", "be", "kk")) RuStrings else EnStrings
     }
 }
 
@@ -599,31 +599,20 @@ fun AppStrings.densityLabel(d: CardDensity): String = when (d) {
     CardDensity.SPACIOUS -> densitySpacious
 }
 
-fun AppStrings.iconLabel(i: AppIconStyle): String = when (i) {
-    AppIconStyle.EXPRESSIVE_2026 -> iconExpressive
-    AppIconStyle.LIQUID_GLASS -> "Glass"
-    AppIconStyle.METAL -> "Metal"
-    AppIconStyle.GOOGLE_QUAD -> iconQuad
-    AppIconStyle.SUNSET -> iconSunset
-    AppIconStyle.NEON_CYBER -> "Neon"
-    AppIconStyle.VELVET_GOLD -> "Gold"
-    AppIconStyle.AMOLED -> iconAmoled
-}
-
-fun AppStrings.accentLabel(p: AccentPreset, isEn: Boolean): String = when (p) {
-    AccentPreset.EMERALD -> if (isEn) "Emerald" else "Изумруд"
-    AccentPreset.OCEAN -> if (isEn) "Ocean" else "Океан"
-    AccentPreset.INDIGO -> if (isEn) "Indigo" else "Индиго"
-    AccentPreset.VIOLET -> if (isEn) "Violet" else "Фиолет"
-    AccentPreset.CORAL -> if (isEn) "Coral" else "Коралл"
-    AccentPreset.AMBER -> if (isEn) "Amber" else "Янтарь"
-    AccentPreset.MINT -> if (isEn) "Mint" else "Мята"
-    AccentPreset.MONOCHROME -> if (isEn) "Mono" else "Моно"
-}
-
 fun AppStrings.goalLabel(g: GoalType): String = when (g) {
     GoalType.AT_LEAST -> goalAtLeast
     GoalType.AT_MOST -> goalAtMost
+}
+
+fun AppStrings.translateDefaultSkipReason(raw: String): String {
+    val isEn = appTitle == "HabitTrack"
+    return when (raw.trim()) {
+        "Устал", "Tired" -> if (isEn) "Tired" else "Устал"
+        "Болел", "Sick" -> if (isEn) "Sick" else "Болел"
+        "Забыл", "Forgot" -> if (isEn) "Forgot" else "Забыл"
+        "Не было времени", "No time" -> if (isEn) "No time" else "Не было времени"
+        else -> raw
+    }
 }
 
 val LocalStrings = staticCompositionLocalOf { RuStrings }

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'habittrack-pwa-v1.3.1';
+const CACHE_NAME = 'habittrack-pwa-v1.3.3';
 const CORE_ASSETS = [
   './',
   './index.html',
@@ -6,7 +6,12 @@ const CORE_ASSETS = [
   './app.js',
   './manifest.json',
   './icon.png',
-  './apple-touch-icon.png'
+  './apple-touch-icon.png',
+  './fonts/montserrat_regular.woff',
+  './fonts/montserrat_medium.woff',
+  './fonts/montserrat_semibold.woff',
+  './fonts/montserrat_bold.woff',
+  './fonts/montserrat_extrabold.woff'
 ];
 
 self.addEventListener('install', (event) => {
@@ -28,25 +33,40 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
   const url = new URL(event.request.url);
+  if (url.origin !== self.location.origin) return;
 
-  // Cache-first for local app assets and Google Fonts (Montserrat offline support)
-  const isLocal = url.origin === self.location.origin;
-  const isFont = url.hostname === 'fonts.googleapis.com' || url.hostname === 'fonts.gstatic.com';
-  if (!isLocal && !isFont) return;
+  const isStaticAsset =
+    url.pathname.includes('/fonts/') ||
+    url.pathname.endsWith('.png') ||
+    url.pathname.endsWith('.svg');
 
-  event.respondWith(
-    caches.match(event.request).then((cached) => {
-      const networkFetch = fetch(event.request)
-        .then((resp) => {
-          if (resp && resp.status === 200) {
-            const copy = resp.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
-          }
-          return resp;
-        })
-        .catch(() => cached);
-      return cached || networkFetch;
+          if (isStaticAsset) {
+            // Cache-first for immutable icons & self-hosted fonts
+            event.respondWith(
+              caches.match(event.request).then((cached) => {
+                if (cached) return cached;
+                return fetch(event.request).then((resp) => {
+                  if (resp && resp.status === 200) {
+                    const copy = resp.clone();
+                    caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
+                  }
+                  return resp;
+        });
     })
   );
-});
+  return;
+}
 
+  // Network-first for HTML/JS/CSS/manifest so updates stay consistent, falling back to cache offline
+  event.respondWith(
+  fetch(event.request)
+    .then((resp) => {
+      if (resp && resp.status === 200) {
+        const copy = resp.clone();
+        caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
+      }
+      return resp;
+    })
+    .catch(() => caches.match(event.request))
+);
+});

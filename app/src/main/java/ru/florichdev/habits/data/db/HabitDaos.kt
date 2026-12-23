@@ -33,6 +33,9 @@ interface HabitDao {
     @Query("UPDATE habits SET archived = :archived WHERE id = :id")
     suspend fun setArchived(id: Long, archived: Boolean)
 
+    @Query("UPDATE habits SET createdEpochDay = :createdEpochDay WHERE id = :id")
+    suspend fun updateCreatedEpochDay(id: Long, createdEpochDay: Long)
+
     @Query("DELETE FROM habits WHERE id = :id")
     suspend fun deleteById(id: Long)
 
@@ -53,6 +56,9 @@ interface HabitEntryDao {
 
     @Query("SELECT * FROM habit_entries WHERE epochDay = :epochDay")
     suspend fun getEntriesForDay(epochDay: Long): List<HabitEntryEntity>
+
+    @Query("SELECT * FROM habit_entries WHERE habitId = :habitId AND epochDay BETWEEN :startEpochDay AND :endEpochDay")
+    suspend fun getEntriesForHabitInRange(habitId: Long, startEpochDay: Long, endEpochDay: Long): List<HabitEntryEntity>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(entry: HabitEntryEntity): Long

@@ -520,5 +520,57 @@ class DomainMathTest {
         assertEquals(ReleaseBlock.Bullet("Шрифт Montserrat"), blocks[3])
         assertEquals(ReleaseBlock.Paragraph("Обычный текст"), blocks[4])
     }
+
+    @Test
+    fun timesPerWeek_emaAndCompletionRateAreDayOrderSymmetric() {
+        val start = LocalDate.of(2026, 6, 1) // Monday
+        val habit = Habit(
+            id = 20L,
+            name = "Gym 3x",
+            scheduleType = ScheduleType.TIMES_PER_WEEK,
+            scheduleParam = 3,
+            createdEpochDay = start.toEpochDay()
+        )
+        fun makeEntries(offsets: List<Int>): List<HabitEntry> {
+            val list = mutableListOf<HabitEntry>()
+            for (w in 0 until 4) {
+                for (o in offsets) {
+                    val ep = start.plusWeeks(w.toLong()).plusDays(o.toLong()).toEpochDay()
+                    list += HabitEntry(habitId = 20L, epochDay = ep, status = DayStatus.DONE, value = 1.0)
+                }
+            }
+            return list
+        }
+        val endDay = start.plusDays(27) // Sunday of week 4 (28 days total)
+        val monTueWed = StatsAggregator.computeHabitStats(habit, makeEntries(listOf(0, 1, 2)), emptyList(), endDay)
+        val monWedFri = StatsAggregator.computeHabitStats(habit, makeEntries(listOf(0, 2, 4)), emptyList(), endDay)
+        val friSatSun = StatsAggregator.computeHabitStats(habit, makeEntries(listOf(4, 5, 6)), emptyList(), endDay)
+
+        assertEquals(monTueWed.habitScorePercent, monWedFri.habitScorePercent)
+        assertEquals(monTueWed.habitScorePercent, friSatSun.habitScorePercent)
+        assertEquals(100, monTueWed.rate30Days)
+        assertEquals(100, friSatSun.rate30Days)
+    }
+
+    @Test
+    fun statsAggregator_totalFrozenIncludesPausePeriodsAndRejectsExtremeDates() {
+        val start = LocalDate.of(2026, 6, 1)
+        val habit = Habit(id = 21L, name = "Read", createdEpochDay = start.toEpochDay())
+        val pause = PausePeriod(
+            id = 1L,
+            habitId = 21L,
+            startEpochDay = start.plusDays(2).toEpochDay(),
+            endEpochDay = start.plusDays(5).toEpochDay(),
+            reason = "Trip"
+        )
+        val stats = StatsAggregator.computeHabitStats(habit, emptyList(), listOf(pause), start.plusDays(10))
+        assertEquals(4, stats.totalFrozen)
+
+        // BackupSerializer drops out-of-range epochDay entries
+        val badJson = """{"schemaVersion":1,"habits":[{"id":1,"name":"Test","createdEpochDay":20600}],"entries":[{"habitId":1,"epochDay":-10000000,"status":"DONE"}]}"""
+        val restored = BackupSerializer.fromJson(badJson).getOrThrow()
+        assertEquals(0, restored.entries.size)
+        assertEquals("a b", BackupSerializer.csvEscape("a\rb"))
+    }
 }
 

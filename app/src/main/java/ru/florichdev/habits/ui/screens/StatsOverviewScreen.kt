@@ -33,6 +33,7 @@ import ru.florichdev.habits.ui.components.ExpressiveCard
 import ru.florichdev.habits.ui.components.MetricPill
 import ru.florichdev.habits.ui.components.WeekdayBarChart
 import ru.florichdev.habits.ui.i18n.LocalStrings
+import ru.florichdev.habits.ui.i18n.translateDefaultSkipReason
 import ru.florichdev.habits.ui.theme.LocalSemanticColors
 import ru.florichdev.habits.ui.theme.LocalUiTokens
 import ru.florichdev.habits.ui.viewmodel.HabitsUiState
@@ -126,7 +127,7 @@ fun StatsOverviewScreen(
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
                             Text(
-                                reason,
+                                strings.translateDefaultSkipReason(reason),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurface
                             )

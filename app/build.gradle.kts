@@ -41,18 +41,36 @@ android {
             keystorePropsFile.inputStream().use { load(it) }
         }
     }
-    val hasReleaseSigning = keystorePropsFile.exists() &&
-        !keystoreProps.getProperty("storePassword").isNullOrBlank() &&
-        !keystoreProps.getProperty("keyPassword").isNullOrBlank()
+    val envStorePath = System.getenv("KEYSTORE_PATH")
+    val envStorePassword = System.getenv("KEYSTORE_PASSWORD")
+    val envKeyAlias = System.getenv("KEY_ALIAS")
+    val envKeyPassword = System.getenv("KEY_PASSWORD")
+    val hasEnvSigning = !envStorePath.isNullOrBlank() &&
+        !envStorePassword.isNullOrBlank() &&
+        !envKeyPassword.isNullOrBlank() &&
+        file(envStorePath).exists()
+
+    val hasReleaseSigning = hasEnvSigning || (
+        keystorePropsFile.exists() &&
+            !keystoreProps.getProperty("storePassword").isNullOrBlank() &&
+            !keystoreProps.getProperty("keyPassword").isNullOrBlank()
+        )
 
     signingConfigs {
         if (hasReleaseSigning) {
             create("release") {
-                val sf = keystoreProps.getProperty("storeFile", "florichdev_apps_release.jks")
-                storeFile = rootProject.file("../../_keys/$sf")
-                storePassword = keystoreProps.getProperty("storePassword")
-                keyAlias = keystoreProps.getProperty("keyAlias", "florichdev")
-                keyPassword = keystoreProps.getProperty("keyPassword")
+                if (hasEnvSigning) {
+                    storeFile = file(envStorePath!!)
+                    storePassword = envStorePassword
+                    keyAlias = envKeyAlias ?: "florichdev"
+                    keyPassword = envKeyPassword
+                } else {
+                    val sf = keystoreProps.getProperty("storeFile", "florichdev_apps_release.jks")
+                    storeFile = rootProject.file("../../_keys/$sf")
+                    storePassword = keystoreProps.getProperty("storePassword")
+                    keyAlias = keystoreProps.getProperty("keyAlias", "florichdev")
+                    keyPassword = keystoreProps.getProperty("keyPassword")
+                }
             }
         }
     }
@@ -96,6 +114,7 @@ kotlin {
 
 ksp {
     arg("room.generateKotlin", "true")
+    arg("room.schemaLocation", "$projectDir/schemas")
 }
 
 dependencies {

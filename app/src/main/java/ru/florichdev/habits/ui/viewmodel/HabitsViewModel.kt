@@ -3,12 +3,14 @@ package ru.florichdev.habits.ui.viewmodel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import ru.florichdev.habits.BuildConfig
@@ -65,6 +67,7 @@ data class GlobalStatsUi(
     val activeCount: Int,
     val doneToday: Int,
     val scheduledToday: Int,
+    val bonusDoneToday: Int = 0,
     val rate7: Int,
     val rate30: Int,
     val rate90: Int,
@@ -98,13 +101,6 @@ class HabitsViewModel(
     private val refreshTickFlow = MutableStateFlow(0)
     private val liveGlassOverrideFlow = MutableStateFlow<Float?>(null)
 
-    private val effectiveSettingsFlow = combine(
-        settingsStore.settingsFlow,
-        liveGlassOverrideFlow
-    ) { saved, liveGlass ->
-        if (liveGlass != null) saved.copy(glassIntensity = liveGlass) else saved
-    }
-
     private val _updateState = MutableStateFlow<UpdateCheckResult>(UpdateCheckResult.Idle)
     val updateState: StateFlow<UpdateCheckResult> = _updateState.asStateFlow()
 
@@ -112,19 +108,20 @@ class HabitsViewModel(
         if (BuildConfig.ENABLE_UPDATER) {
             viewModelScope.launch {
                 val s = settingsStore.settingsFlow.first()
-                if (s.autoCheckUpdates) {
+                val now = System.currentTimeMillis()
+                if (s.autoCheckUpdates && (now - s.lastUpdateCheckEpochMs) >= 86_400_000L) {
                     checkForUpdates(silent = true)
                 }
             }
         }
     }
 
-    val uiState: StateFlow<HabitsUiState> = combine(
+    private val dataStateFlow: StateFlow<HabitsUiState> = combine(
         repo.habitsFlow,
         repo.entriesFlow,
         repo.pausesFlow,
         repo.skipReasonsFlow,
-        effectiveSettingsFlow,
+        settingsStore.settingsFlow,
         selectedCategoryFlow,
         weekOffsetFlow,
         refreshTickFlow
@@ -194,7 +191,12 @@ class HabitsViewModel(
         }
         val scheduledToday = activeItems.count { ScheduleEvaluator.isScheduledOn(it.habit, today) }
         val doneToday = activeItems.count {
-            it.todayStatus == DayStatus.DONE || it.todayStatus == DayStatus.MIN_DONE
+            ScheduleEvaluator.isScheduledOn(it.habit, today) &&
+                (it.todayStatus == DayStatus.DONE || it.todayStatus == DayStatus.MIN_DONE)
+        }
+        val bonusDoneToday = activeItems.count {
+            !ScheduleEvaluator.isScheduledOn(it.habit, today) &&
+                (it.todayStatus == DayStatus.DONE || it.todayStatus == DayStatus.MIN_DONE)
         }
         val avg7 = if (activeItems.isEmpty()) 0 else activeItems.map { it.stats.rate7Days }.average().roundToInt()
         val avg30 = if (activeItems.isEmpty()) 0 else activeItems.map { it.stats.rate30Days }.average().roundToInt()
@@ -230,6 +232,7 @@ class HabitsViewModel(
                 activeCount = activeItems.size,
                 doneToday = doneToday,
                 scheduledToday = scheduledToday,
+                bonusDoneToday = bonusDoneToday,
                 rate7 = avg7,
                 rate30 = avg30,
                 rate90 = avg90,
@@ -238,6 +241,14 @@ class HabitsViewModel(
             ),
             isLoaded = true
         )
+    }.flowOn(Dispatchers.Default)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), HabitsUiState())
+
+    val uiState: StateFlow<HabitsUiState> = combine(
+        dataStateFlow,
+        liveGlassOverrideFlow
+    ) { state, liveGlass ->
+        if (liveGlass != null) state.copy(settings = state.settings.copy(glassIntensity = liveGlass)) else state
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), HabitsUiState())
 
     fun refreshToday() { refreshTickFlow.value += 1 }
@@ -293,16 +304,13 @@ class HabitsViewModel(
         if (!BuildConfig.ENABLE_UPDATER) return@launch
         if (!silent) _updateState.value = UpdateCheckResult.Checking
         val result = GitHubUpdateChecker.checkLatestRelease()
+        if (result !is UpdateCheckResult.Error) {
+            settingsStore.setLastUpdateCheckEpochMs(System.currentTimeMillis())
+        }
         if (silent && result !is UpdateCheckResult.UpdateAvailable) {
             _updateState.value = UpdateCheckResult.Idle
         } else {
             _updateState.value = result
-        }
-    }
-
-    fun dismissUpdateBanner() {
-        if (_updateState.value is UpdateCheckResult.UpdateAvailable) {
-            _updateState.value = UpdateCheckResult.Idle
         }
     }
 

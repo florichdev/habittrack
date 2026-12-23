@@ -44,6 +44,7 @@ class SettingsStore(private val context: Context) {
         val CUTOFF = intPreferencesKey("day_cutoff_hour")
         val VIEW_MODE = stringPreferencesKey("home_view_mode")
         val AUTO_UPDATES = booleanPreferencesKey("auto_check_updates")
+        val LAST_UPDATE_CHECK = longPreferencesKey("last_update_check_epoch_ms")
     }
 
     val settingsFlow: Flow<UserSettings> = context.dataStore.data.map { prefs ->
@@ -68,7 +69,8 @@ class SettingsStore(private val context: Context) {
             dayCutoffHour = (prefs[Keys.CUTOFF] ?: 0)
                 .coerceIn(LogicalClock.MIN_CUTOFF_HOUR, LogicalClock.MAX_CUTOFF_HOUR),
             homeViewMode = enumPref(prefs[Keys.VIEW_MODE], HomeViewMode.WEEK),
-            autoCheckUpdates = prefs[Keys.AUTO_UPDATES] ?: true
+            autoCheckUpdates = prefs[Keys.AUTO_UPDATES] ?: false,
+            lastUpdateCheckEpochMs = prefs[Keys.LAST_UPDATE_CHECK] ?: 0L
         )
     }
 
@@ -132,6 +134,7 @@ class SettingsStore(private val context: Context) {
         context.dataStore.edit {
             it[Keys.CUTOFF] = hour.coerceIn(LogicalClock.MIN_CUTOFF_HOUR, LogicalClock.MAX_CUTOFF_HOUR)
         }
+        HabitWidgetReceiver.requestUpdate(context)
     }
 
     suspend fun setHomeViewMode(mode: HomeViewMode) {
@@ -140,6 +143,10 @@ class SettingsStore(private val context: Context) {
 
     suspend fun setAutoCheckUpdates(enabled: Boolean) {
         context.dataStore.edit { it[Keys.AUTO_UPDATES] = enabled }
+    }
+
+    suspend fun setLastUpdateCheckEpochMs(epochMs: Long) {
+        context.dataStore.edit { it[Keys.LAST_UPDATE_CHECK] = epochMs }
     }
 
     private inline fun <reified T : Enum<T>> enumPref(raw: String?, fallback: T): T {

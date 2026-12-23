@@ -48,12 +48,13 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -63,7 +64,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -71,7 +71,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
-import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -139,15 +138,49 @@ private fun HabitTrackRoot(viewModel: HabitsViewModel) {
     val updateState by viewModel.updateState.collectAsStateWithLifecycle()
     val strings = remember(state.settings.language) { resolveStrings(state.settings.language) }
     val context = LocalContext.current
-    val view = LocalView.current
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
 
-    var currentTab by remember { mutableStateOf(BottomTab.TODAY) }
+    var currentTab by rememberSaveable { mutableStateOf(BottomTab.TODAY) }
     val tabHistory = remember { mutableStateListOf<BottomTab>() }
-    var overlay by remember { mutableStateOf<OverlayRoute>(OverlayRoute.None) }
+    var overlayKind by rememberSaveable { mutableStateOf("NONE") }
+    var overlayHabitId by rememberSaveable { mutableStateOf<Long?>(null) }
+    var overlayReturnToDetailId by rememberSaveable { mutableStateOf<Long?>(null) }
+
+    val overlay: OverlayRoute = when (overlayKind) {
+        "DETAIL" -> overlayHabitId?.let { OverlayRoute.Detail(it) } ?: OverlayRoute.None
+        "EDITOR" -> {
+            val editHabit = overlayHabitId?.let { id ->
+                state.activeHabits.firstOrNull { it.habit.id == id }?.habit
+                    ?: state.archivedHabits.firstOrNull { it.id == id }
+            }
+            OverlayRoute.Editor(editHabit, overlayReturnToDetailId)
+        }
+        else -> OverlayRoute.None
+    }
+
+    fun setOverlayRoute(route: OverlayRoute) {
+        when (route) {
+            OverlayRoute.None -> {
+                overlayKind = "NONE"
+                overlayHabitId = null
+                overlayReturnToDetailId = null
+            }
+            is OverlayRoute.Detail -> {
+                overlayKind = "DETAIL"
+                overlayHabitId = route.habitId
+                overlayReturnToDetailId = null
+            }
+            is OverlayRoute.Editor -> {
+                overlayKind = "EDITOR"
+                overlayHabitId = route.habit?.id
+                overlayReturnToDetailId = route.returnToDetailId
+            }
+        }
+    }
     var releaseDialogInfo by remember { mutableStateOf<GitHubReleaseInfo?>(null) }
     var pendingIconStyle by remember { mutableStateOf<AppIconStyle?>(null) }
+    var pendingImport by remember { mutableStateOf<Pair<String, ru.florichdev.habits.domain.model.BackupPayload>?>(null) }
 
     fun navigateTab(next: BottomTab) {
         if (next == currentTab) return
@@ -166,14 +199,16 @@ private fun HabitTrackRoot(viewModel: HabitsViewModel) {
     BackHandler(enabled = canGoBack) {
         when (val curOverlay = overlay) {
             is OverlayRoute.Editor -> {
-                overlay = if (curOverlay.returnToDetailId != null) {
-                    OverlayRoute.Detail(curOverlay.returnToDetailId)
-                } else {
-                    OverlayRoute.None
-                }
+                setOverlayRoute(
+                    if (curOverlay.returnToDetailId != null) {
+                        OverlayRoute.Detail(curOverlay.returnToDetailId)
+                    } else {
+                        OverlayRoute.None
+                    }
+                )
             }
             is OverlayRoute.Detail -> {
-                overlay = OverlayRoute.None
+                setOverlayRoute(OverlayRoute.None)
             }
             OverlayRoute.None -> {
                 when {
@@ -193,7 +228,12 @@ private fun HabitTrackRoot(viewModel: HabitsViewModel) {
 
     val openUrl: (String) -> Unit = { url ->
         runCatching {
-            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+            val parsed = Uri.parse(url)
+            val host = parsed.host?.lowercase(Locale.US) ?: ""
+            val allowedHost = host == "github.com" || host.endsWith(".github.com") || host.endsWith(".githubusercontent.com")
+            if (parsed.scheme == "https" && allowedHost) {
+                context.startActivity(Intent(Intent.ACTION_VIEW, parsed))
+            }
         }
     }
 
@@ -218,9 +258,9 @@ private fun HabitTrackRoot(viewModel: HabitsViewModel) {
                 runCatching {
                     val json = viewModel.exportJson()
                     withContext(Dispatchers.IO) {
-                        context.contentResolver.openOutputStream(uri)?.use { out ->
-                            out.write(json.toByteArray(Charsets.UTF_8))
-                        }
+                        val out = context.contentResolver.openOutputStream(uri)
+                            ?: error("Cannot open output stream")
+                        out.use { it.write(json.toByteArray(Charsets.UTF_8)) }
                     }
                     snackbarHostState.showSnackbar(strings.backupExported)
                 }.onFailure {
@@ -257,9 +297,9 @@ private fun HabitTrackRoot(viewModel: HabitsViewModel) {
                 if (raw == null) {
                     snackbarHostState.showSnackbar(strings.backupError)
                 } else {
-                    val imported = viewModel.importJson(raw)
-                    imported.onSuccess { count ->
-                        snackbarHostState.showSnackbar("${strings.backupImportedPrefix}$count")
+                    val previewRes = withContext(Dispatchers.IO) { BackupSerializer.fromJson(raw) }
+                    previewRes.onSuccess { payload ->
+                        pendingImport = raw to payload
                     }.onFailure {
                         snackbarHostState.showSnackbar(strings.backupError)
                     }
@@ -276,9 +316,9 @@ private fun HabitTrackRoot(viewModel: HabitsViewModel) {
                 runCatching {
                     val csv = viewModel.exportCsv()
                     withContext(Dispatchers.IO) {
-                        context.contentResolver.openOutputStream(uri)?.use { out ->
-                            out.write(csv.toByteArray(Charsets.UTF_8))
-                        }
+                        val out = context.contentResolver.openOutputStream(uri)
+                            ?: error("Cannot open output stream")
+                        out.use { it.write(csv.toByteArray(Charsets.UTF_8)) }
                     }
                     snackbarHostState.showSnackbar(strings.csvExported)
                 }.onFailure {
@@ -292,14 +332,6 @@ private fun HabitTrackRoot(viewModel: HabitsViewModel) {
         HabitTrackTheme(settings = state.settings) {
             val tokens = LocalUiTokens.current
 
-            // Sync Android system status & navigation bar icon contrast with active Light/Dark theme
-            SideEffect {
-                val window = (view.context as? Activity)?.window ?: return@SideEffect
-                val controller = WindowCompat.getInsetsController(window, view)
-                controller.isAppearanceLightStatusBars = !tokens.isDark
-                controller.isAppearanceLightNavigationBars = !tokens.isDark
-            }
-
             Box(modifier = Modifier.fillMaxSize()) {
                 // Ambient Liquid Glass Aurora Background
                 LiquidGlassBackdrop()
@@ -311,7 +343,7 @@ private fun HabitTrackRoot(viewModel: HabitsViewModel) {
                     floatingActionButton = {
                         if (overlay == OverlayRoute.None && currentTab == BottomTab.TODAY) {
                             FloatingActionButton(
-                                onClick = { overlay = OverlayRoute.Editor(null, null) },
+                                onClick = { setOverlayRoute(OverlayRoute.Editor(null, null)) },
                                 shape = RoundedCornerShape(20.dp),
                                 containerColor = MaterialTheme.colorScheme.primary,
                                 contentColor = MaterialTheme.colorScheme.onPrimary,
@@ -351,11 +383,13 @@ private fun HabitTrackRoot(viewModel: HabitsViewModel) {
                         when (val r = overlay) {
                             is OverlayRoute.Editor -> {
                                 val closeEditor: () -> Unit = {
-                                    overlay = if (r.returnToDetailId != null) {
-                                        OverlayRoute.Detail(r.returnToDetailId)
-                                    } else {
-                                        OverlayRoute.None
-                                    }
+                                    setOverlayRoute(
+                                        if (r.returnToDetailId != null) {
+                                            OverlayRoute.Detail(r.returnToDetailId)
+                                        } else {
+                                            OverlayRoute.None
+                                        }
+                                    )
                                 }
                                 HabitEditorScreen(
                                     initialHabit = r.habit,
@@ -372,7 +406,9 @@ private fun HabitTrackRoot(viewModel: HabitsViewModel) {
                             is OverlayRoute.Detail -> {
                                 val item = state.activeHabits.firstOrNull { it.habit.id == r.habitId }
                                 if (item == null) {
-                                    overlay = OverlayRoute.None
+                                    LaunchedEffect(r.habitId) {
+                                        setOverlayRoute(OverlayRoute.None)
+                                    }
                                 } else {
                                     HabitDetailScreen(
                                         item = item,
@@ -380,15 +416,26 @@ private fun HabitTrackRoot(viewModel: HabitsViewModel) {
                                         pauses = state.pauses,
                                         skipReasons = state.skipReasons,
                                         language = state.settings.language,
-                                        onBack = { overlay = OverlayRoute.None },
-                                        onEdit = { overlay = OverlayRoute.Editor(item.habit, returnToDetailId = item.habit.id) },
+                                        onBack = { setOverlayRoute(OverlayRoute.None) },
+                                        onEdit = { setOverlayRoute(OverlayRoute.Editor(item.habit, returnToDetailId = item.habit.id)) },
                                         onArchive = {
-                                            viewModel.setArchived(item.habit.id, true)
-                                            overlay = OverlayRoute.None
+                                            val archivedId = item.habit.id
+                                            val isEn = strings.appTitle == "HabitTrack"
+                                            viewModel.setArchived(archivedId, true)
+                                            setOverlayRoute(OverlayRoute.None)
+                                            scope.launch {
+                                                val res = snackbarHostState.showSnackbar(
+                                                    message = if (isEn) "Moved to archive" else "Перенесено в архив",
+                                                    actionLabel = if (isEn) "Undo" else "Отменить"
+                                                )
+                                                if (res == androidx.compose.material3.SnackbarResult.ActionPerformed) {
+                                                    viewModel.setArchived(archivedId, false)
+                                                }
+                                            }
                                         },
                                         onDelete = {
                                             viewModel.deleteHabit(item.habit.id)
-                                            overlay = OverlayRoute.None
+                                            setOverlayRoute(OverlayRoute.None)
                                         },
                                         onSetDayStatus = { ep, st, cv, sr, nt ->
                                             viewModel.setDayStatus(item.habit.id, ep, st, cv, sr, nt)
@@ -411,8 +458,8 @@ private fun HabitTrackRoot(viewModel: HabitsViewModel) {
                                         onPreviousWeek = viewModel::previousWeek,
                                         onNextWeek = viewModel::nextWeek,
                                         onResetWeek = viewModel::resetToCurrentWeek,
-                                        onOpenDetail = { id -> overlay = OverlayRoute.Detail(id) },
-                                        onCreateHabit = { overlay = OverlayRoute.Editor(null, null) },
+                                        onOpenDetail = { id -> setOverlayRoute(OverlayRoute.Detail(id)) },
+                                        onCreateHabit = { setOverlayRoute(OverlayRoute.Editor(null, null)) },
                                         onCreateTemplate = viewModel::createStarterTemplate,
                                         onAcceptProgression = viewModel::acceptProgression,
                                         onDismissProgression = viewModel::dismissProgression,
@@ -422,7 +469,7 @@ private fun HabitTrackRoot(viewModel: HabitsViewModel) {
 
                                     BottomTab.STATS -> StatsOverviewScreen(
                                         state = state,
-                                        onOpenHabitDetail = { id -> overlay = OverlayRoute.Detail(id) }
+                                        onOpenHabitDetail = { id -> setOverlayRoute(OverlayRoute.Detail(id)) }
                                     )
 
                                     BottomTab.VACATION -> VacationScreen(
@@ -494,7 +541,8 @@ private fun HabitTrackRoot(viewModel: HabitsViewModel) {
                             ) {
                                 val cisDate = rel.publishedAt.takeIf { it.isNotBlank() }?.let { formatCisReleaseDate(it) }
                                 val sizeSuffix = rel.apkSizeBytes?.let { b ->
-                                    val mb = String.format(Locale.US, "%.1f МБ", b / (1024.0 * 1024.0))
+                                    val unitMb = if (strings.appTitle == "HabitTrack") "MB" else "МБ"
+                                    val mb = String.format(Locale.US, "%.1f $unitMb", b / (1024.0 * 1024.0))
                                     " · $mb"
                                 } ?: ""
                                 val metaLine = buildString {
@@ -550,6 +598,55 @@ private fun HabitTrackRoot(viewModel: HabitsViewModel) {
                             }
                         },
                         confirmButton = {}
+                    )
+                }
+
+                // Import JSON Confirmation Dialog (prevents accidental overwrite of entire DB)
+                pendingImport?.let { (rawJson, payload) ->
+                    val isEn = strings.appTitle == "HabitTrack"
+                    val isEmptyBackup = payload.habits.isEmpty()
+                    val title = if (isEn) "Restore backup?" else "Восстановить из бэкапа?"
+                    val body = if (isEmptyBackup) {
+                        if (isEn) "This backup file contains 0 habits. Restoring it will erase all current data."
+                        else "В этом файле 0 привычек. Восстановление удалит все текущие данные."
+                    } else {
+                        if (isEn) {
+                            "Current data will be replaced with:\nHabits: ${payload.habits.size}\nEntries: ${payload.entries.size}\nPauses: ${payload.pauses.size}"
+                        } else {
+                            "Текущие данные будут заменены:\nПривычек: ${payload.habits.size}\nЗаписей: ${payload.entries.size}\nПауз: ${payload.pauses.size}"
+                        }
+                    }
+                    AlertDialog(
+                        onDismissRequest = { pendingImport = null },
+                        shape = RoundedCornerShape(28.dp),
+                        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                        titleContentColor = MaterialTheme.colorScheme.onSurface,
+                        textContentColor = MaterialTheme.colorScheme.onSurface,
+                        title = { Text(title, style = MaterialTheme.typography.titleLarge) },
+                        text = { Text(body, style = MaterialTheme.typography.bodyMedium) },
+                        confirmButton = {
+                            Button(
+                                shape = CircleShape,
+                                onClick = {
+                                    pendingImport = null
+                                    scope.launch {
+                                        val imported = viewModel.importJson(rawJson)
+                                        imported.onSuccess { count ->
+                                            snackbarHostState.showSnackbar("${strings.backupImportedPrefix}$count")
+                                        }.onFailure {
+                                            snackbarHostState.showSnackbar(strings.backupError)
+                                        }
+                                    }
+                                }
+                            ) {
+                                Text(if (isEn) "Replace" else "Заменить", fontWeight = FontWeight.Bold)
+                            }
+                        },
+                        dismissButton = {
+                            TextButton(onClick = { pendingImport = null }) {
+                                Text(strings.cancel)
+                            }
+                        }
                     )
                 }
 

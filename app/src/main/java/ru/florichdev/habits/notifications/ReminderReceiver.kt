@@ -20,6 +20,7 @@ import ru.florichdev.habits.domain.logic.LogicalClock
 import ru.florichdev.habits.domain.logic.ScheduleEvaluator
 import ru.florichdev.habits.domain.model.AppLanguage
 import ru.florichdev.habits.domain.model.DayStatus
+import ru.florichdev.habits.domain.model.ScheduleType
 import java.util.Locale
 
 class ReminderReceiver : BroadcastReceiver() {
@@ -36,9 +37,9 @@ class ReminderReceiver : BroadcastReceiver() {
                 val settings = app.container.settingsStore.getCurrent()
                 val habit = repo.getHabitById(habitId) ?: return@launch
 
-                // Reschedule strictly for tomorrow so Doze early delivery never causes double alerts
+                // Reschedule for the next occurrence strictly in the future (avoid skipping a day after midnight Doze delay)
                 if (!habit.archived && habit.reminderHour != null && habit.reminderMinute != null) {
-                    ReminderScheduler.schedule(context, habit, forceNextDay = true)
+                    ReminderScheduler.schedule(context, habit, forceNextDay = false)
                 } else {
                     return@launch
                 }
@@ -64,8 +65,23 @@ class ReminderReceiver : BroadcastReceiver() {
                     return@launch
                 }
 
+                // Skip notification for TIMES_PER_WEEK habits once weekly quota is already satisfied
+                if (habit.scheduleType == ScheduleType.TIMES_PER_WEEK) {
+                    val ws = LogicalClock.startOfIsoWeek(today).toEpochDay()
+                    val we = ws + 6L
+                    val weekEntries = repo.getEntriesForHabitInRange(habitId, ws, we).associateBy { it.epochDay }
+                    val doneThisWeek = (ws..we).count { d ->
+                        val st = ScheduleEvaluator.resolveDayStatus(habit, d, weekEntries[d], pauses)
+                        st == DayStatus.DONE || st == DayStatus.MIN_DONE
+                    }
+                    if (doneThisWeek >= habit.scheduleParam.coerceIn(1, 7)) {
+                        return@launch
+                    }
+                }
+
+                val isRuSys = Locale.getDefault().language in setOf("ru", "uk", "be", "kk")
                 val isEn = settings.language == AppLanguage.EN ||
-                    (settings.language == AppLanguage.SYSTEM && Locale.getDefault().language == "en")
+                    (settings.language == AppLanguage.SYSTEM && !isRuSys)
                 val defaultPrompt = if (isEn) "Time to check in" else "Пора отметить привычку"
                 val doneLabel = if (isEn) "Done" else "Выполнено"
                 val minLabel = if (isEn) "Minimum" else "Минимум"

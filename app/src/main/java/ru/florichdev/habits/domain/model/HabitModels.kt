@@ -146,7 +146,8 @@ data class UserSettings(
     val language: AppLanguage = AppLanguage.SYSTEM,
     val dayCutoffHour: Int = 0,
     val homeViewMode: HomeViewMode = HomeViewMode.WEEK,
-    val autoCheckUpdates: Boolean = true
+    val autoCheckUpdates: Boolean = false,
+    val lastUpdateCheckEpochMs: Long = 0L
 )
 
 data class BackupPayload(

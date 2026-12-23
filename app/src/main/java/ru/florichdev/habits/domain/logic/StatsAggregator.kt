@@ -8,7 +8,9 @@ import ru.florichdev.habits.domain.model.HabitStats
 import ru.florichdev.habits.domain.model.HabitType
 import ru.florichdev.habits.domain.model.PausePeriod
 import ru.florichdev.habits.domain.model.ProgressionSuggestion
+import ru.florichdev.habits.domain.model.ScheduleType
 import java.time.LocalDate
+import kotlin.math.ceil
 import kotlin.math.roundToInt
 
 object StatsAggregator {
@@ -29,14 +31,17 @@ object StatsAggregator {
 
         var totalDone = 0
         var totalMin = 0
-        var totalFrozen = 0
+        val frozenDays = hashSetOf<Long>()
         val reasonCounts = linkedMapOf<String, Int>()
+        val todayEpoch = today.toEpochDay()
+        val earliestEntry = byDay.keys.minOrNull()
+        val startEpoch = minOf(habit.createdEpochDay, earliestEntry ?: habit.createdEpochDay)
 
         for (e in entries) {
             when (e.status) {
                 DayStatus.DONE -> totalDone++
                 DayStatus.MIN_DONE -> totalMin++
-                DayStatus.FROZEN -> totalFrozen++
+                DayStatus.FROZEN -> frozenDays.add(e.epochDay)
                 else -> {}
             }
             val r = e.skipReason?.trim()
@@ -44,11 +49,20 @@ object StatsAggregator {
                 reasonCounts[r] = (reasonCounts[r] ?: 0) + 1
             }
         }
+        // Include unique days covered by global/habit PausePeriods inside active window
+        for (p in pauses) {
+            if (p.habitId != null && p.habitId != habit.id) continue
+            val ps = maxOf(p.startEpochDay, startEpoch)
+            val pe = minOf(p.endEpochDay, todayEpoch)
+            if (ps <= pe && (pe - ps) <= 3650L) {
+                for (d in ps..pe) frozenDays.add(d)
+            }
+        }
+        val totalFrozen = frozenDays.size
 
         // Weekday breakdown over last 90 days (Mon=0 .. Sun=6)
         val weekdayDone = IntArray(7)
         val weekdayTotal = IntArray(7)
-        val todayEpoch = today.toEpochDay()
         val windowStart = maxOf(habit.createdEpochDay, todayEpoch - 89L)
         for (d in windowStart..todayEpoch) {
             val date = LocalDate.ofEpochDay(d)
@@ -59,7 +73,9 @@ object StatsAggregator {
             if (status == DayStatus.DONE || status == DayStatus.MIN_DONE) {
                 weekdayDone[wd]++
                 weekdayTotal[wd]++
-            } else if (scheduled && (d < todayEpoch || status == DayStatus.MISSED)) {
+            } else if (habit.scheduleType != ScheduleType.TIMES_PER_WEEK && scheduled && (d < todayEpoch || status == DayStatus.MISSED)) {
+                weekdayTotal[wd]++
+            } else if (habit.scheduleType == ScheduleType.TIMES_PER_WEEK && status == DayStatus.MISSED) {
                 weekdayTotal[wd]++
             }
         }
@@ -98,6 +114,39 @@ object StatsAggregator {
         val todayEpoch = today.toEpochDay()
         val start = maxOf(habit.createdEpochDay, todayEpoch - (days - 1).toLong())
         if (start > todayEpoch) return 0
+
+        if (habit.scheduleType == ScheduleType.TIMES_PER_WEEK) {
+            val weeklyQuota = habit.scheduleParam.coerceIn(1, 7)
+            val firstWeekStart = LogicalClock.startOfIsoWeek(LocalDate.ofEpochDay(start)).toEpochDay()
+            val currentWeekStart = LogicalClock.startOfIsoWeek(today).toEpochDay()
+            var totalCred = 0.0
+            var totalDenom = 0
+            var ws = firstWeekStart
+            while (ws <= currentWeekStart) {
+                val we = ws + 6L
+                var activeDays = 0
+                var cred = 0.0
+                for (d in maxOf(ws, start)..minOf(we, todayEpoch)) {
+                    val status = ScheduleEvaluator.resolveDayStatus(habit, d, byDay[d], pauses)
+                    if (status == DayStatus.FROZEN) continue
+                    activeDays += 1
+                    when (status) {
+                        DayStatus.DONE -> cred += 1.0
+                        DayStatus.MIN_DONE -> cred += 0.65
+                        else -> {}
+                    }
+                }
+                if (activeDays > 0) {
+                    val expected = ceil(weeklyQuota * (activeDays / 7.0)).toInt().coerceIn(1, activeDays)
+                    if (we < todayEpoch || cred > 0.0) {
+                        totalCred += minOf(cred, expected.toDouble())
+                        totalDenom += expected
+                    }
+                }
+                ws += 7L
+            }
+            return if (totalDenom == 0) 0 else ((totalCred / totalDenom.toDouble()) * 100.0).roundToInt().coerceIn(0, 100)
+        }
 
         var credited = 0.0
         var denom = 0

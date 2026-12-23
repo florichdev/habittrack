@@ -17,6 +17,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -61,6 +62,7 @@ fun VacationScreen(
     var startOffsetDays by remember { mutableIntStateOf(0) }
     var durationDays by remember { mutableIntStateOf(7) }
     var reason by remember { mutableStateOf("") }
+    var pendingDeletePauseId by remember { mutableStateOf<Long?>(null) }
 
     val startDate = state.today.plusDays(startOffsetDays.toLong())
     val endDate = startDate.plusDays((durationDays - 1).coerceAtLeast(0).toLong())
@@ -237,12 +239,43 @@ fun VacationScreen(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
-                        IconButton(onClick = { onDeletePause(p.id) }) {
+                        IconButton(onClick = { pendingDeletePauseId = p.id }) {
                             Icon(Icons.Rounded.Delete, contentDescription = strings.delete, tint = sem.missed)
                         }
                     }
                 }
             }
         }
+    }
+
+    pendingDeletePauseId?.let { id ->
+        val isEn = strings.appTitle == "HabitTrack"
+        AlertDialog(
+            onDismissRequest = { pendingDeletePauseId = null },
+            shape = RoundedCornerShape(28.dp),
+            containerColor = MaterialTheme.colorScheme.surfaceContainer,
+            titleContentColor = MaterialTheme.colorScheme.onSurface,
+            textContentColor = MaterialTheme.colorScheme.onSurface,
+            title = { Text(if (isEn) "Delete pause?" else "Удалить паузу?") },
+            text = {
+                Text(
+                    if (isEn) "Days in this period will no longer be frozen."
+                    else "Дни этого периода перестанут быть замороженными."
+                )
+            },
+            confirmButton = {
+                androidx.compose.material3.TextButton(onClick = {
+                    pendingDeletePauseId = null
+                    onDeletePause(id)
+                }) {
+                    Text(strings.delete, color = sem.missed, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                androidx.compose.material3.TextButton(onClick = { pendingDeletePauseId = null }) {
+                    Text(strings.cancel)
+                }
+            }
+        )
     }
 }

@@ -31,6 +31,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -120,6 +121,7 @@ fun HabitEditorScreen(
     var reminderEnabled by remember { mutableStateOf(initialHabit?.reminderHour != null) }
     var reminderHourText by remember { mutableStateOf((initialHabit?.reminderHour ?: 20).toString()) }
     var reminderMinuteText by remember { mutableStateOf((initialHabit?.reminderMinute ?: 0).toString().padStart(2, '0')) }
+    var validationError by remember { mutableStateOf<String?>(null) }
 
     Column(modifier = Modifier.fillMaxSize()) {
         Row(
@@ -131,6 +133,7 @@ fun HabitEditorScreen(
         ) {
             Box(
                 modifier = Modifier
+                    .minimumInteractiveComponentSize()
                     .size(40.dp)
                     .liquidGlassSurface(shape = CircleShape, baseColor = sem.cardSurface)
                     .clickable(onClick = onBack),
@@ -138,7 +141,7 @@ fun HabitEditorScreen(
             ) {
                 Icon(
                     Icons.AutoMirrored.Rounded.ArrowBack,
-                    contentDescription = null,
+                    contentDescription = if (strings.appTitle == "HabitTrack") "Back" else "Назад",
                     tint = MaterialTheme.colorScheme.onSurface
                 )
             }
@@ -154,11 +157,38 @@ fun HabitEditorScreen(
                 shape = CircleShape,
                 contentPadding = PaddingValues(horizontal = 18.dp, vertical = 10.dp),
                 onClick = {
+                    val isEn = strings.appTitle == "HabitTrack"
+                    validationError = null
                     val parsedTarget = if (type == HabitType.NUMERIC) {
-                        (targetText.replace(',', '.').toDoubleOrNull() ?: 1.0).coerceAtLeast(0.0)
+                        val rawT = targetText.replace(',', '.').toDoubleOrNull()
+                        if (rawT == null || rawT < 0.0 || !rawT.isFinite()) {
+                            validationError = if (isEn) "Target must be a valid number" else "Введите корректную основную цель"
+                            return@Button
+                        }
+                        if (goalType == GoalType.AT_LEAST && rawT <= 0.0) {
+                            validationError = if (isEn) "Target must be > 0 for Build habits" else "Для цели «Выполнить» значение должно быть > 0"
+                            return@Button
+                        }
+                        rawT
                     } else 1.0
                     val parsedMin = if (type == HabitType.NUMERIC) {
-                        minTargetText.replace(',', '.').toDoubleOrNull()?.takeIf { it >= 0.0 }
+                        val rawMin = minTargetText.trim()
+                        if (rawMin.isEmpty()) null else {
+                            val mv = rawMin.replace(',', '.').toDoubleOrNull()
+                            if (mv == null || mv < 0.0 || !mv.isFinite()) {
+                                validationError = if (isEn) "Mini-goal must be a valid number" else "Введите корректную мини-цель"
+                                return@Button
+                            }
+                            if (goalType == GoalType.AT_LEAST && mv >= parsedTarget) {
+                                validationError = if (isEn) "Mini-goal must be smaller than main target" else "Мини-цель должна быть меньше основной цели"
+                                return@Button
+                            }
+                            if (goalType == GoalType.AT_MOST && mv <= parsedTarget) {
+                                validationError = if (isEn) "Soft limit must be larger than main limit" else "Мягкий лимит должен быть больше основного"
+                                return@Button
+                            }
+                            mv
+                        }
                     } else null
                     val parsedStep = (stepText.replace(',', '.').toDoubleOrNull() ?: 1.0).coerceAtLeast(0.1)
                     val param = when (scheduleType) {
@@ -320,6 +350,32 @@ fun HabitEditorScreen(
                     textAlign = TextAlign.Center,
                     modifier = Modifier.fillMaxWidth()
                 )
+                if (goalType == GoalType.AT_MOST) {
+                    Spacer(Modifier.height(6.dp))
+                    val isEnHint = strings.appTitle == "HabitTrack"
+                    Text(
+                        text = if (isEnHint) {
+                            "Quit / Limit habits require manual daily check-in so unmarked past days don't break your streak."
+                        } else {
+                            "Дни отказа или лимита отмечайте вручную, чтобы неотмеченные прошлые дни не обрывали серию."
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.primary,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+                validationError?.let { err ->
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        text = err,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = sem.missed,
+                        fontWeight = FontWeight.SemiBold,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
             }
 
             // Card 2: Schedule & Time of day (CIS Mon–Sun)
@@ -468,11 +524,12 @@ fun HabitEditorScreen(
                     horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    HabitPaletteColors.forEach { c ->
+                    HabitPaletteColors.forEachIndexed { idx, c ->
                         val selected = (colorArgb and 0xFFFFFFL) == (c and 0xFFFFFFL)
                         val col = Color(c)
                         Box(
                             modifier = Modifier
+                                .minimumInteractiveComponentSize()
                                 .size(38.dp)
                                 .clip(CircleShape)
                                 .background(col)
@@ -487,7 +544,7 @@ fun HabitEditorScreen(
                             if (selected) {
                                 Icon(
                                     Icons.Rounded.Check,
-                                    contentDescription = null,
+                                    contentDescription = "${strings.colorLabel} #${idx + 1}",
                                     tint = contrastingOnColor(col),
                                     modifier = Modifier.size(18.dp)
                                 )
