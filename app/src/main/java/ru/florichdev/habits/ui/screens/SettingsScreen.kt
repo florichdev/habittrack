@@ -434,7 +434,7 @@ fun SettingsScreen(
                 // Collapsible Advanced Appearance toggle (UI Scale, Corner Style, Density, App Icon)
                 ExpressiveCard(
                     position = if (showAdvancedAppearance) ExpressiveGroupPos.MIDDLE else ExpressiveGroupPos.BOTTOM,
-                    onClick = { showAdvancedAppearance = !showAdvancedAppearance }
+                    modifier = Modifier.clickable { showAdvancedAppearance = !showAdvancedAppearance }
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
