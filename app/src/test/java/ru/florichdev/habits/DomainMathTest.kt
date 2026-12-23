@@ -582,7 +582,14 @@ class DomainMathTest {
             description = "10 min mobility before sleep",
             createdEpochDay = 20600L
         )
-        val json = BackupSerializer.toJson(listOf(habit), emptyList(), emptyList(), emptyList())
+        val json = BackupSerializer.toJson(
+            BackupPayload(
+                habits = listOf(habit),
+                entries = emptyList(),
+                pauses = emptyList(),
+                skipReasons = emptyList()
+            )
+        )
         val restored = BackupSerializer.fromJson(json).getOrThrow()
         assertEquals(1, restored.habits.size)
         assertEquals("10 min mobility before sleep", restored.habits.first().description)
