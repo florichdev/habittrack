@@ -87,7 +87,7 @@ data class HabitsUiState(
     val categories: List<String> = emptyList(),
     val selectedCategory: String? = null,
     val suggestions: List<ProgressionSuggestion> = emptyList(),
-    val globalStats: GlobalStatsUi = GlobalStatsUi(0, 0, 0, 0, 0, 0, 0, List(7) { 0f }, emptyList()),
+    val globalStats: GlobalStatsUi = GlobalStatsUi(0, 0, 0, 0, 0, 0, 0, 0, List(7) { 0f }, emptyList()),
     val isLoaded: Boolean = false
 )
 
