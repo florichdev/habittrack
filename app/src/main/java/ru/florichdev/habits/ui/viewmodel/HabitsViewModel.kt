@@ -3,12 +3,14 @@ package ru.florichdev.habits.ui.viewmodel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import ru.florichdev.habits.BuildConfig
@@ -65,11 +67,13 @@ data class GlobalStatsUi(
     val activeCount: Int,
     val doneToday: Int,
     val scheduledToday: Int,
+    val bonusDoneToday: Int = 0,
     val rate7: Int,
     val rate30: Int,
     val rate90: Int,
     val weekdayRates: List<Float>,
-    val topSkipReasons: List<Pair<String, Int>>
+    val topSkipReasons: List<Pair<String, Int>>,
+    val skipReasonTopDays: Map<String, Int> = emptyMap()
 )
 
 data class HabitsUiState(
@@ -84,7 +88,7 @@ data class HabitsUiState(
     val categories: List<String> = emptyList(),
     val selectedCategory: String? = null,
     val suggestions: List<ProgressionSuggestion> = emptyList(),
-    val globalStats: GlobalStatsUi = GlobalStatsUi(0, 0, 0, 0, 0, 0, 0, List(7) { 0f }, emptyList()),
+    val globalStats: GlobalStatsUi = GlobalStatsUi(0, 0, 0, 0, 0, 0, 0, 0, List(7) { 0f }, emptyList()),
     val isLoaded: Boolean = false
 )
 
@@ -98,13 +102,6 @@ class HabitsViewModel(
     private val refreshTickFlow = MutableStateFlow(0)
     private val liveGlassOverrideFlow = MutableStateFlow<Float?>(null)
 
-    private val effectiveSettingsFlow = combine(
-        settingsStore.settingsFlow,
-        liveGlassOverrideFlow
-    ) { saved, liveGlass ->
-        if (liveGlass != null) saved.copy(glassIntensity = liveGlass) else saved
-    }
-
     private val _updateState = MutableStateFlow<UpdateCheckResult>(UpdateCheckResult.Idle)
     val updateState: StateFlow<UpdateCheckResult> = _updateState.asStateFlow()
 
@@ -112,19 +109,20 @@ class HabitsViewModel(
         if (BuildConfig.ENABLE_UPDATER) {
             viewModelScope.launch {
                 val s = settingsStore.settingsFlow.first()
-                if (s.autoCheckUpdates) {
+                val now = System.currentTimeMillis()
+                if (s.autoCheckUpdates && (now - s.lastUpdateCheckEpochMs) >= 86_400_000L) {
                     checkForUpdates(silent = true)
                 }
             }
         }
     }
 
-    val uiState: StateFlow<HabitsUiState> = combine(
+    private val dataStateFlow: StateFlow<HabitsUiState> = combine(
         repo.habitsFlow,
         repo.entriesFlow,
         repo.pausesFlow,
         repo.skipReasonsFlow,
-        effectiveSettingsFlow,
+        settingsStore.settingsFlow,
         selectedCategoryFlow,
         weekOffsetFlow,
         refreshTickFlow
@@ -194,7 +192,12 @@ class HabitsViewModel(
         }
         val scheduledToday = activeItems.count { ScheduleEvaluator.isScheduledOn(it.habit, today) }
         val doneToday = activeItems.count {
-            it.todayStatus == DayStatus.DONE || it.todayStatus == DayStatus.MIN_DONE
+            ScheduleEvaluator.isScheduledOn(it.habit, today) &&
+                (it.todayStatus == DayStatus.DONE || it.todayStatus == DayStatus.MIN_DONE)
+        }
+        val bonusDoneToday = activeItems.count {
+            !ScheduleEvaluator.isScheduledOn(it.habit, today) &&
+                (it.todayStatus == DayStatus.DONE || it.todayStatus == DayStatus.MIN_DONE)
         }
         val avg7 = if (activeItems.isEmpty()) 0 else activeItems.map { it.stats.rate7Days }.average().roundToInt()
         val avg30 = if (activeItems.isEmpty()) 0 else activeItems.map { it.stats.rate30Days }.average().roundToInt()
@@ -206,12 +209,24 @@ class HabitsViewModel(
         }
 
         val globalReasons = mutableMapOf<String, Int>()
+        val globalReasonDays = mutableMapOf<String, IntArray>()
         activeItems.forEach { item ->
             item.stats.skipReasons.forEach { (r, c) ->
                 globalReasons[r] = (globalReasons[r] ?: 0) + c
             }
+            item.entriesByDay.values.forEach { e ->
+                val r = e.skipReason?.trim()
+                if (!r.isNullOrEmpty()) {
+                    val arr = globalReasonDays.getOrPut(r) { IntArray(7) }
+                    val wd = LocalDate.ofEpochDay(e.epochDay).dayOfWeek.value - 1
+                    arr[wd]++
+                }
+            }
         }
         val topGlobalReasons = globalReasons.entries.sortedByDescending { it.value }.map { it.key to it.value }
+        val topGlobalReasonDays = globalReasonDays.mapValues { (_, arr) ->
+            arr.indices.maxByOrNull { arr[it] } ?: 0
+        }
 
         HabitsUiState(
             today = today,
@@ -230,14 +245,24 @@ class HabitsViewModel(
                 activeCount = activeItems.size,
                 doneToday = doneToday,
                 scheduledToday = scheduledToday,
+                bonusDoneToday = bonusDoneToday,
                 rate7 = avg7,
                 rate30 = avg30,
                 rate90 = avg90,
                 weekdayRates = globalWeekdays,
-                topSkipReasons = topGlobalReasons
+                topSkipReasons = topGlobalReasons,
+                skipReasonTopDays = topGlobalReasonDays
             ),
             isLoaded = true
         )
+    }.flowOn(Dispatchers.Default)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), HabitsUiState())
+
+    val uiState: StateFlow<HabitsUiState> = combine(
+        dataStateFlow,
+        liveGlassOverrideFlow
+    ) { state, liveGlass ->
+        if (liveGlass != null) state.copy(settings = state.settings.copy(glassIntensity = liveGlass)) else state
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), HabitsUiState())
 
     fun refreshToday() { refreshTickFlow.value += 1 }
@@ -293,16 +318,13 @@ class HabitsViewModel(
         if (!BuildConfig.ENABLE_UPDATER) return@launch
         if (!silent) _updateState.value = UpdateCheckResult.Checking
         val result = GitHubUpdateChecker.checkLatestRelease()
+        if (result !is UpdateCheckResult.Error) {
+            settingsStore.setLastUpdateCheckEpochMs(System.currentTimeMillis())
+        }
         if (silent && result !is UpdateCheckResult.UpdateAvailable) {
             _updateState.value = UpdateCheckResult.Idle
         } else {
             _updateState.value = result
-        }
-    }
-
-    fun dismissUpdateBanner() {
-        if (_updateState.value is UpdateCheckResult.UpdateAvailable) {
-            _updateState.value = UpdateCheckResult.Idle
         }
     }
 
@@ -431,6 +453,42 @@ class HabitsViewModel(
     suspend fun exportJson(): String = repo.exportJson()
     suspend fun exportCsv(): String = repo.exportCsv()
     suspend fun importJson(raw: String): Result<Int> = repo.importJson(raw)
+    suspend fun mergeJson(raw: String): Result<Int> = repo.mergeJson(raw)
+
+    fun markBackupDone() = viewModelScope.launch {
+        settingsStore.setLastBackupEpochDay(uiState.value.today.toEpochDay())
+    }
+
+    fun setSafBackupTreeUri(uri: String?) = viewModelScope.launch {
+        settingsStore.setSafBackupTreeUri(uri)
+    }
+
+    suspend fun runSafBackupNow(context: android.content.Context): Result<String> {
+        val uri = uiState.value.settings.safBackupTreeUri
+            ?: return Result.failure(IllegalStateException("No SAF folder selected"))
+        val today = uiState.value.today
+        val json = repo.exportJson()
+        val res = ru.florichdev.habits.data.backup.SafBackupManager.writeAutoBackup(context, uri, json, today)
+        if (res.isSuccess) {
+            settingsStore.setLastSafBackupEpochDay(today.toEpochDay())
+        }
+        return res
+    }
+
+    fun runSafAutoBackupIfDue(context: android.content.Context) = viewModelScope.launch {
+        val s = settingsStore.settingsFlow.first()
+        val uri = s.safBackupTreeUri ?: return@launch
+        val today = LogicalClock.logicalToday(s.dayCutoffHour)
+        val todayEp = today.toEpochDay()
+        val last = s.lastSafBackupEpochDay ?: 0L
+        if (todayEp - last < 7L) return@launch
+        if (repo.getActiveHabits().isEmpty()) return@launch
+        val json = repo.exportJson()
+        val res = ru.florichdev.habits.data.backup.SafBackupManager.writeAutoBackup(context, uri, json, today)
+        if (res.isSuccess) {
+            settingsStore.setLastSafBackupEpochDay(todayEp)
+        }
+    }
 
     class Factory(
         private val repo: HabitRepository,

@@ -72,14 +72,28 @@ object GitHubUpdateChecker {
                     var apkSize: Long? = null
                     val assets = json.optJSONArray("assets")
                     if (assets != null) {
+                        var fallbackUrl: String? = null
+                        var fallbackSize: Long? = null
                         for (i in 0 until assets.length()) {
                             val asset = assets.getJSONObject(i)
                             val name = asset.optString("name", "")
                             if (name.endsWith(".apk", ignoreCase = true)) {
-                                apkUrl = asset.optString("browser_download_url", "").ifBlank { null }
-                                apkSize = asset.optLong("size", 0L).takeIf { it > 0L }
-                                break
+                                val url = asset.optString("browser_download_url", "").ifBlank { null }
+                                val sz = asset.optLong("size", 0L).takeIf { it > 0L }
+                                if (fallbackUrl == null) {
+                                    fallbackUrl = url
+                                    fallbackSize = sz
+                                }
+                                if (!name.contains("offline", ignoreCase = true)) {
+                                    apkUrl = url
+                                    apkSize = sz
+                                    break
+                                }
                             }
+                        }
+                        if (apkUrl == null) {
+                            apkUrl = fallbackUrl
+                            apkSize = fallbackSize
                         }
                     }
 

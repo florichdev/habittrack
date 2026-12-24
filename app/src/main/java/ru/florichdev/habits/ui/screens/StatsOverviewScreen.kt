@@ -33,6 +33,7 @@ import ru.florichdev.habits.ui.components.ExpressiveCard
 import ru.florichdev.habits.ui.components.MetricPill
 import ru.florichdev.habits.ui.components.WeekdayBarChart
 import ru.florichdev.habits.ui.i18n.LocalStrings
+import ru.florichdev.habits.ui.i18n.translateDefaultSkipReason
 import ru.florichdev.habits.ui.theme.LocalSemanticColors
 import ru.florichdev.habits.ui.theme.LocalUiTokens
 import ru.florichdev.habits.ui.viewmodel.HabitsUiState
@@ -119,6 +120,11 @@ fun StatsOverviewScreen(
                     )
                 } else {
                     g.topSkipReasons.take(6).forEach { (reason, cnt) ->
+                        val topWd = g.skipReasonTopDays[reason]?.let { strings.weekdayShorts.getOrNull(it) }
+                        val isEnStats = strings.appTitle == "HabitTrack"
+                        val wdSuffix = if (topWd != null && cnt >= 2) {
+                            if (isEnStats) " · mostly $topWd" else " · чаще $topWd"
+                        } else ""
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -126,9 +132,10 @@ fun StatsOverviewScreen(
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
                             Text(
-                                reason,
+                                "${strings.translateDefaultSkipReason(reason)}$wdSuffix",
                                 style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurface
+                                color = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.weight(1f).padding(end = 8.dp)
                             )
                             Text(
                                 "${cnt}×",

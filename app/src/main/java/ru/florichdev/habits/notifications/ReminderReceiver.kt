@@ -20,6 +20,7 @@ import ru.florichdev.habits.domain.logic.LogicalClock
 import ru.florichdev.habits.domain.logic.ScheduleEvaluator
 import ru.florichdev.habits.domain.model.AppLanguage
 import ru.florichdev.habits.domain.model.DayStatus
+import ru.florichdev.habits.domain.model.ScheduleType
 import java.util.Locale
 
 class ReminderReceiver : BroadcastReceiver() {
@@ -36,9 +37,10 @@ class ReminderReceiver : BroadcastReceiver() {
                 val settings = app.container.settingsStore.getCurrent()
                 val habit = repo.getHabitById(habitId) ?: return@launch
 
-                // Reschedule strictly for tomorrow so Doze early delivery never causes double alerts
+                val isSnooze = intent.getBooleanExtra(ReminderScheduler.EXTRA_ONE_SHOT_SNOOZE, false)
+                // Reschedule daily alarm strictly when triggered by regular schedule (not a 30m snooze)
                 if (!habit.archived && habit.reminderHour != null && habit.reminderMinute != null) {
-                    ReminderScheduler.schedule(context, habit, forceNextDay = true)
+                    if (!isSnooze) ReminderScheduler.schedule(context, habit, forceNextDay = false)
                 } else {
                     return@launch
                 }
@@ -64,8 +66,23 @@ class ReminderReceiver : BroadcastReceiver() {
                     return@launch
                 }
 
+                // Skip notification for TIMES_PER_WEEK habits once weekly quota is already satisfied
+                if (habit.scheduleType == ScheduleType.TIMES_PER_WEEK) {
+                    val ws = LogicalClock.startOfIsoWeek(today).toEpochDay()
+                    val we = ws + 6L
+                    val weekEntries = repo.getEntriesForHabitInRange(habitId, ws, we).associateBy { it.epochDay }
+                    val doneThisWeek = (ws..we).count { d ->
+                        val st = ScheduleEvaluator.resolveDayStatus(habit, d, weekEntries[d], pauses)
+                        st == DayStatus.DONE || st == DayStatus.MIN_DONE
+                    }
+                    if (doneThisWeek >= habit.scheduleParam.coerceIn(1, 7)) {
+                        return@launch
+                    }
+                }
+
+                val isRuSys = Locale.getDefault().language in setOf("ru", "uk", "be", "kk")
                 val isEn = settings.language == AppLanguage.EN ||
-                    (settings.language == AppLanguage.SYSTEM && Locale.getDefault().language == "en")
+                    (settings.language == AppLanguage.SYSTEM && !isRuSys)
                 val defaultPrompt = if (isEn) "Time to check in" else "Пора отметить привычку"
                 val doneLabel = if (isEn) "Done" else "Выполнено"
                 val minLabel = if (isEn) "Minimum" else "Минимум"
@@ -82,6 +99,17 @@ class ReminderReceiver : BroadcastReceiver() {
 
                 val donePi = actionPendingIntent(context, habitId, todayEpoch, DayStatus.DONE, 100_000)
                 val minPi = actionPendingIntent(context, habitId, todayEpoch, DayStatus.MIN_DONE, 200_000)
+                val snoozeLabel = if (isEn) "Snooze 30m" else "Отложить 30м"
+                val snoozeIntent = Intent(context, NotificationActionReceiver::class.java).apply {
+                    putExtra(ReminderScheduler.EXTRA_HABIT_ID, habitId)
+                    putExtra(ReminderScheduler.EXTRA_ACTION_SNOOZE, true)
+                }
+                val snoozePi = PendingIntent.getBroadcast(
+                    context,
+                    400_000 + (habitId.toInt() and 0xFFFF),
+                    snoozeIntent,
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                )
 
                 val subtitle = if (habit.minTargetValue != null || habit.minGoalLabel.isNotBlank()) {
                     val minHint = habit.minGoalLabel.ifBlank {
@@ -104,6 +132,7 @@ class ReminderReceiver : BroadcastReceiver() {
                 if (habit.minTargetValue != null || habit.minGoalLabel.isNotBlank()) {
                     builder.addAction(0, minLabel, minPi)
                 }
+                builder.addAction(0, snoozeLabel, snoozePi)
 
                 NotificationManagerCompat.from(context).notify(habitId.toInt(), builder.build())
             } finally {

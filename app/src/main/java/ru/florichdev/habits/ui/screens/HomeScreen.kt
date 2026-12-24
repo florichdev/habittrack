@@ -37,6 +37,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -224,7 +225,11 @@ fun HomeScreen(
                                     .padding(horizontal = 12.dp, vertical = 4.dp)
                             ) {
                                 Text(
-                                    text = "${state.globalStats.doneToday} / ${state.globalStats.scheduledToday}",
+                                    text = if (state.globalStats.bonusDoneToday > 0) {
+                                        "${state.globalStats.doneToday} / ${state.globalStats.scheduledToday} (+${state.globalStats.bonusDoneToday})"
+                                    } else {
+                                        "${state.globalStats.doneToday} / ${state.globalStats.scheduledToday}"
+                                    },
                                     style = MaterialTheme.typography.labelLarge,
                                     color = MaterialTheme.colorScheme.primary,
                                     fontWeight = FontWeight.ExtraBold
@@ -324,6 +329,7 @@ fun HomeScreen(
                             ) {
                                 Box(
                                     modifier = Modifier
+                                        .minimumInteractiveComponentSize()
                                         .size(38.dp)
                                         .liquidGlassSurface(shape = CircleShape, baseColor = sem.cardSurface)
                                         .clickable(onClick = onPreviousWeek),
@@ -331,7 +337,7 @@ fun HomeScreen(
                                 ) {
                                     Icon(
                                         Icons.AutoMirrored.Rounded.KeyboardArrowLeft,
-                                        contentDescription = null,
+                                        contentDescription = if (isEn) "Previous week" else "Предыдущая неделя",
                                         tint = MaterialTheme.colorScheme.onSurface
                                     )
                                 }
@@ -363,6 +369,7 @@ fun HomeScreen(
                                 }
                                 Box(
                                     modifier = Modifier
+                                        .minimumInteractiveComponentSize()
                                         .size(38.dp)
                                         .alpha(if (state.weekOffset < 0) 1f else 0.38f)
                                         .liquidGlassSurface(shape = CircleShape, baseColor = sem.cardSurface)
@@ -371,7 +378,7 @@ fun HomeScreen(
                                 ) {
                                     Icon(
                                         Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-                                        contentDescription = null,
+                                        contentDescription = if (isEn) "Next week" else "Следующая неделя",
                                         tint = MaterialTheme.colorScheme.onSurface
                                     )
                                 }
@@ -575,11 +582,18 @@ private fun HabitHomeCard(
             }
 
             if (reorderMode) {
-                IconButton(onClick = onMoveUp, modifier = Modifier.size(34.dp)) {
-                    Icon(Icons.Rounded.KeyboardArrowUp, contentDescription = null)
+                val isEnOrder = strings.appTitle == "HabitTrack"
+                IconButton(onClick = onMoveUp, modifier = Modifier.minimumInteractiveComponentSize().size(40.dp)) {
+                    Icon(
+                        Icons.Rounded.KeyboardArrowUp,
+                        contentDescription = if (isEnOrder) "Move up" else "Переместить вверх"
+                    )
                 }
-                IconButton(onClick = onMoveDown, modifier = Modifier.size(34.dp)) {
-                    Icon(Icons.Rounded.KeyboardArrowDown, contentDescription = null)
+                IconButton(onClick = onMoveDown, modifier = Modifier.minimumInteractiveComponentSize().size(40.dp)) {
+                    Icon(
+                        Icons.Rounded.KeyboardArrowDown,
+                        contentDescription = if (isEnOrder) "Move down" else "Переместить вниз"
+                    )
                 }
             } else {
                 if (item.habit.type == HabitType.NUMERIC) {

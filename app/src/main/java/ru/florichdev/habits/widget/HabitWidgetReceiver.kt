@@ -75,30 +75,13 @@ open class HabitWidgetReceiver(
 
     override fun onReceive(context: Context, intent: Intent) {
         super.onReceive(context, intent)
-        when (intent.action) {
-            ACTION_WIDGET_TOGGLE -> {
-                val habitId = intent.getLongExtra(EXTRA_HABIT_ID, -1L)
-                val epochDay = intent.getLongExtra(EXTRA_EPOCH_DAY, -1L)
-                if (habitId <= 0L || epochDay <= 0L) return
-                val pendingResult = goAsync()
-                CoroutineScope(Dispatchers.IO).launch {
-                    try {
-                        val app = context.applicationContext as? HabitsApp ?: return@launch
-                        app.container.repository.quickTapDay(habitId, epochDay)
-                        updateAllWidgetProviders(context.applicationContext)
-                    } finally {
-                        pendingResult.finish()
-                    }
-                }
-            }
-            ACTION_WIDGET_REFRESH -> {
-                val pendingResult = goAsync()
-                CoroutineScope(Dispatchers.IO).launch {
-                    try {
-                        updateAllWidgetProviders(context.applicationContext)
-                    } finally {
-                        pendingResult.finish()
-                    }
+        if (intent.action == ACTION_WIDGET_REFRESH) {
+            val pendingResult = goAsync()
+            CoroutineScope(Dispatchers.IO).launch {
+                try {
+                    updateAllWidgetProviders(context.applicationContext)
+                } finally {
+                    pendingResult.finish()
                 }
             }
         }
@@ -107,8 +90,7 @@ open class HabitWidgetReceiver(
     companion object {
         const val ACTION_WIDGET_TOGGLE = "ru.florichdev.habits.ACTION_WIDGET_TOGGLE"
         const val ACTION_WIDGET_REFRESH = "ru.florichdev.habits.ACTION_WIDGET_REFRESH"
-        private const val EXTRA_HABIT_ID = "extra_habit_id"
-        private const val EXTRA_EPOCH_DAY = "extra_epoch_day"
+        internal const val EXTRA_HABIT_ID = "extra_habit_id"
 
         private val ROW_IDS = intArrayOf(
             R.id.widget_row_0, R.id.widget_row_1, R.id.widget_row_2, R.id.widget_row_3,
@@ -158,8 +140,9 @@ open class HabitWidgetReceiver(
             val app = context.applicationContext as? HabitsApp ?: return
             val repo = app.container.repository
             val settings = app.container.settingsStore.getCurrent()
+            val isRuSys = Locale.getDefault().language in setOf("ru", "uk", "be", "kk")
             val isEn = settings.language == AppLanguage.EN ||
-                (settings.language == AppLanguage.SYSTEM && Locale.getDefault().language == "en")
+                (settings.language == AppLanguage.SYSTEM && !isRuSys)
 
             val sysNight = (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
                 Configuration.UI_MODE_NIGHT_YES
@@ -192,12 +175,12 @@ open class HabitWidgetReceiver(
             val doneCount = rows.count { it.second == DayStatus.DONE || it.second == DayStatus.MIN_DONE }
             val pct = if (rows.isEmpty()) 0 else ((doneCount * 100f) / rows.size).toInt().coerceIn(0, 100)
 
-            val doneColor = ContextCompat.getColor(context, R.color.widget_done_accent)
-            val minColor = ContextCompat.getColor(context, R.color.widget_min_accent)
-            val frozenColor = ContextCompat.getColor(context, R.color.widget_frozen_accent)
-            val idleColor = ContextCompat.getColor(context, R.color.widget_idle_icon)
-            val titleColor = ContextCompat.getColor(context, R.color.widget_title_text)
-            val mutedColor = ContextCompat.getColor(context, R.color.widget_subtitle_text)
+            val doneColor = if (isDark) 0xFF00C9AE.toInt() else ContextCompat.getColor(context, R.color.widget_done_accent)
+            val minColor = if (isDark) 0xFFF59E0B.toInt() else ContextCompat.getColor(context, R.color.widget_min_accent)
+            val frozenColor = if (isDark) 0xFF38BDF8.toInt() else ContextCompat.getColor(context, R.color.widget_frozen_accent)
+            val idleColor = if (isDark) 0xFF64748B.toInt() else ContextCompat.getColor(context, R.color.widget_idle_icon)
+            val titleColor = if (isDark) 0xFFF1F5F9.toInt() else 0xFF0F172A.toInt()
+            val mutedColor = if (isDark) 0xFF9EB0C0.toInt() else 0xFF4E6070.toInt()
 
             val openAppIntent = Intent(context, MainActivity::class.java).apply {
                 flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
@@ -221,6 +204,7 @@ open class HabitWidgetReceiver(
                 }
                 val counterStr = if (spec.compactHeader) "$doneCount/${rows.size}" else "$doneCount / ${rows.size}"
                 rv.setTextViewText(R.id.widget_title, titleStr)
+                rv.setTextColor(R.id.widget_title, titleColor)
                 rv.setTextViewText(R.id.widget_counter, counterStr)
                 rv.setProgressBar(R.id.widget_progress, 100, pct, false)
                 rv.setOnClickPendingIntent(R.id.widget_header, openAppPending)
@@ -228,6 +212,7 @@ open class HabitWidgetReceiver(
 
                 if (rows.isEmpty()) {
                     rv.setViewVisibility(R.id.widget_empty, View.VISIBLE)
+                    rv.setTextColor(R.id.widget_empty, mutedColor)
                     rv.setTextViewText(
                         R.id.widget_empty,
                         if (isEn) "No habits for today — tap to add" else "На сегодня привычек нет — нажмите, чтобы добавить"
@@ -259,11 +244,11 @@ open class HabitWidgetReceiver(
                                 "${formatNumClean(value)}/${formatNumClean(habit.targetValue)}"
                             } else ""
                             rv.setTextViewText(META_IDS[i], meta)
+                            rv.setTextColor(META_IDS[i], mutedColor)
 
-                            val toggleIntent = Intent(context, HabitWidgetReceiver::class.java).apply {
+                            val toggleIntent = Intent(context, WidgetActionReceiver::class.java).apply {
                                 action = ACTION_WIDGET_TOGGLE
                                 putExtra(EXTRA_HABIT_ID, habit.id)
-                                putExtra(EXTRA_EPOCH_DAY, todayEpoch)
                             }
                             val reqCode = ((habit.id.toInt() and 0xFFFF) * 31) + (spec.ordinal * 17) + i
                             val togglePending = PendingIntent.getBroadcast(
@@ -279,6 +264,26 @@ open class HabitWidgetReceiver(
                     }
                 }
                 manager.updateAppWidget(widgetId, rv)
+            }
+        }
+    }
+}
+
+/** Non-exported receiver for widget row toggle clicks (prevents spoofing from external apps). */
+class WidgetActionReceiver : android.content.BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        if (intent.action != HabitWidgetReceiver.ACTION_WIDGET_TOGGLE) return
+        val habitId = intent.getLongExtra(HabitWidgetReceiver.EXTRA_HABIT_ID, -1L)
+        if (habitId <= 0L) return
+        val pendingResult = goAsync()
+        CoroutineScope(Dispatchers.IO).launch {
+            try {
+                val app = context.applicationContext as? HabitsApp ?: return@launch
+                val settings = app.container.settingsStore.getCurrent()
+                val todayEpoch = LogicalClock.logicalToday(settings.dayCutoffHour).toEpochDay()
+                app.container.repository.quickTapDay(habitId, todayEpoch)
+            } finally {
+                pendingResult.finish()
             }
         }
     }

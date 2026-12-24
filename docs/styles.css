@@ -1,3 +1,40 @@
+/* Self-hosted Montserrat font (100% offline & privacy-first, zero external requests) */
+@font-face {
+  font-family: 'Montserrat';
+  src: url('fonts/montserrat_regular.woff') format('woff');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Montserrat';
+  src: url('fonts/montserrat_medium.woff') format('woff');
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Montserrat';
+  src: url('fonts/montserrat_semibold.woff') format('woff');
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Montserrat';
+  src: url('fonts/montserrat_bold.woff') format('woff');
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Montserrat';
+  src: url('fonts/montserrat_extrabold.woff') format('woff');
+  font-weight: 800;
+  font-style: normal;
+  font-display: swap;
+}
+
 :root {
   --accent: #00BFA5;
   --accent-rgb: 0, 191, 165;
@@ -1043,4 +1080,69 @@ html, body {
   justify-content: space-between;
   gap: 10px;
   cursor: pointer;
+}
+
+.more-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 34px;
+  height: 30px;
+  padding: 0 8px;
+  border-radius: 999px;
+  border: 1px solid var(--glass-rim);
+  background: var(--empty-cell);
+  color: var(--muted);
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 800;
+  letter-spacing: 0.5px;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+}
+
+.more-btn:hover {
+  background: var(--accent-soft);
+  color: var(--text);
+}
+
+.reorder-btn {
+  min-width: 34px;
+  padding: 5px 10px !important;
+  font-weight: 800;
+}
+
+.reorder-btn:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.note-feed-row {
+  display: block;
+  width: 100%;
+  text-align: left;
+  padding: 9px 12px;
+  margin-bottom: 6px;
+  border-radius: 14px;
+  border: 1px solid var(--glass-rim);
+  background: var(--empty-cell);
+  color: var(--text);
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.note-feed-row:last-child {
+  margin-bottom: 0;
+}
+
+.note-feed-row:hover {
+  border-color: var(--accent);
+}
+
+input[type="date"].input {
+  color-scheme: dark;
+}
+
+[data-theme="light"] input[type="date"].input {
+  color-scheme: light;
 }

@@ -33,6 +33,8 @@ object StreakCalculator {
         }
     }
 
+    private const val MAX_LOOKBACK_DAYS = 36_500L // 100-year safety cap against corrupt epochDay
+
     private fun calculateDailyLikeStreak(
         habit: Habit,
         entriesByDay: Map<Long, HabitEntry>,
@@ -41,7 +43,8 @@ object StreakCalculator {
     ): StreakResult {
         val todayEpoch = today.toEpochDay()
         val earliestEntry = entriesByDay.keys.minOrNull()
-        val startEpoch = minOf(habit.createdEpochDay, earliestEntry ?: habit.createdEpochDay)
+        val rawStart = minOf(habit.createdEpochDay, earliestEntry ?: habit.createdEpochDay)
+        val startEpoch = maxOf(rawStart, todayEpoch - MAX_LOOKBACK_DAYS)
         if (startEpoch > todayEpoch) return StreakResult(0, 0, inWeeks = false)
 
         var running = 0
@@ -83,7 +86,8 @@ object StreakCalculator {
     ): StreakResult {
         val todayEpoch = today.toEpochDay()
         val earliestEntry = entriesByDay.keys.minOrNull()
-        val startEpoch = minOf(habit.createdEpochDay, earliestEntry ?: habit.createdEpochDay)
+        val rawStart = minOf(habit.createdEpochDay, earliestEntry ?: habit.createdEpochDay)
+        val startEpoch = maxOf(rawStart, todayEpoch - MAX_LOOKBACK_DAYS)
         if (startEpoch > todayEpoch) return StreakResult(0, 0, inWeeks = true)
 
         val weeklyQuota = habit.scheduleParam.coerceIn(1, 7)

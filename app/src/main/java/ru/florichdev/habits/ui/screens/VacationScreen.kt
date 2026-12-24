@@ -17,6 +17,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -58,14 +59,29 @@ fun VacationScreen(
     val context = LocalContext.current
 
     var selectedHabitId by remember { mutableStateOf<Long?>(null) }
-    var startOffsetDays by remember { mutableIntStateOf(0) }
-    var durationDays by remember { mutableIntStateOf(7) }
+    var startDate by remember(state.today) { mutableStateOf(state.today) }
+    var endDate by remember(state.today) { mutableStateOf(state.today.plusDays(6)) }
     var reason by remember { mutableStateOf("") }
+    var pendingDeletePauseId by remember { mutableStateOf<Long?>(null) }
 
-    val startDate = state.today.plusDays(startOffsetDays.toLong())
-    val endDate = startDate.plusDays((durationDays - 1).coerceAtLeast(0).toLong())
+    val durationDays = (endDate.toEpochDay() - startDate.toEpochDay() + 1L).toInt().coerceAtLeast(1)
     val startFmt = DateFormatting.formatSystemShortDate(context, startDate)
     val endFmt = DateFormatting.formatSystemShortDate(context, endDate)
+
+    fun openDatePicker(initial: LocalDate, minDate: LocalDate? = null, onPicked: (LocalDate) -> Unit) {
+        val dlg = android.app.DatePickerDialog(
+            context,
+            { _, y, m, d -> onPicked(LocalDate.of(y, m + 1, d)) },
+            initial.year,
+            initial.monthValue - 1,
+            initial.dayOfMonth
+        )
+        if (minDate != null) {
+            val minMillis = minDate.atStartOfDay(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
+            dlg.datePicker.minDate = minMillis
+        }
+        dlg.show()
+    }
 
     val habitNames = remember(state.activeHabits, state.archivedHabits) {
         (state.activeHabits.map { it.habit } + state.archivedHabits).associate { it.id to it.name }
@@ -123,31 +139,32 @@ fun VacationScreen(
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Text(
-                        "${strings.pauseStart}: $startFmt",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier.weight(1f).padding(end = 8.dp)
-                    )
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        OutlinedButton(
-                            onClick = { startOffsetDays -= 1 },
-                            shape = CircleShape,
-                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp)
-                        ) { Text("-1") }
-                        OutlinedButton(
-                            onClick = { startOffsetDays = 0 },
-                            shape = CircleShape,
-                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp)
-                        ) { Text("0") }
-                        OutlinedButton(
-                            onClick = { startOffsetDays += 1 },
-                            shape = CircleShape,
-                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp)
-                        ) { Text("+1") }
+                    val isEnDate = strings.appTitle == "HabitTrack"
+                    OutlinedButton(
+                        onClick = {
+                            openDatePicker(startDate) { picked ->
+                                val prevDur = (endDate.toEpochDay() - startDate.toEpochDay()).coerceAtLeast(0L)
+                                startDate = picked
+                                endDate = picked.plusDays(prevDur)
+                            }
+                        },
+                        shape = CircleShape,
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text("${strings.pauseStart}: $startFmt", maxLines = 1)
+                    }
+                    OutlinedButton(
+                        onClick = {
+                            openDatePicker(endDate, minDate = startDate) { picked ->
+                                endDate = if (picked.isBefore(startDate)) startDate else picked
+                            }
+                        },
+                        shape = CircleShape,
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text("${if (isEnDate) "End" else "Конец"}: $endFmt", maxLines = 1)
                     }
                 }
 
@@ -168,7 +185,7 @@ fun VacationScreen(
                         LiquidPillChip(
                             text = "$d ${strings.daysShort}",
                             selected = durationDays == d,
-                            onClick = { durationDays = d },
+                            onClick = { endDate = startDate.plusDays((d - 1).toLong()) },
                             contentPadding = PaddingValues(horizontal = 13.dp, vertical = 8.dp)
                         )
                     }
@@ -237,12 +254,43 @@ fun VacationScreen(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
-                        IconButton(onClick = { onDeletePause(p.id) }) {
+                        IconButton(onClick = { pendingDeletePauseId = p.id }) {
                             Icon(Icons.Rounded.Delete, contentDescription = strings.delete, tint = sem.missed)
                         }
                     }
                 }
             }
         }
+    }
+
+    pendingDeletePauseId?.let { id ->
+        val isEn = strings.appTitle == "HabitTrack"
+        AlertDialog(
+            onDismissRequest = { pendingDeletePauseId = null },
+            shape = RoundedCornerShape(28.dp),
+            containerColor = MaterialTheme.colorScheme.surfaceContainer,
+            titleContentColor = MaterialTheme.colorScheme.onSurface,
+            textContentColor = MaterialTheme.colorScheme.onSurface,
+            title = { Text(if (isEn) "Delete pause?" else "Удалить паузу?") },
+            text = {
+                Text(
+                    if (isEn) "Days in this period will no longer be frozen."
+                    else "Дни этого периода перестанут быть замороженными."
+                )
+            },
+            confirmButton = {
+                androidx.compose.material3.TextButton(onClick = {
+                    pendingDeletePauseId = null
+                    onDeletePause(id)
+                }) {
+                    Text(strings.delete, color = sem.missed, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                androidx.compose.material3.TextButton(onClick = { pendingDeletePauseId = null }) {
+                    Text(strings.cancel)
+                }
+            }
+        )
     }
 }

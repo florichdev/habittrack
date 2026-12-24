@@ -17,6 +17,7 @@ import ru.florichdev.habits.domain.model.TimeOfDay
 data class HabitEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0L,
     val name: String,
+    val description: String = "",
     val type: String,
     val goalType: String,
     val targetValue: Double,
@@ -99,6 +100,7 @@ data class SkipReasonEntity(
 fun HabitEntity.toDomain(): Habit = Habit(
     id = id,
     name = name,
+    description = description,
     type = runCatching { HabitType.valueOf(type) }.getOrDefault(HabitType.BOOLEAN),
     goalType = runCatching { GoalType.valueOf(goalType) }.getOrDefault(GoalType.AT_LEAST),
     targetValue = targetValue,
@@ -125,6 +127,7 @@ fun HabitEntity.toDomain(): Habit = Habit(
 fun Habit.toEntity(): HabitEntity = HabitEntity(
     id = id,
     name = name,
+    description = description,
     type = type.name,
     goalType = goalType.name,
     targetValue = targetValue,

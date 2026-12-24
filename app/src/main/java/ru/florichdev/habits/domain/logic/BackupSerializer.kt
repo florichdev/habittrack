@@ -17,6 +17,8 @@ object BackupSerializer {
 
     const val SCHEMA_VERSION = 1
     const val MAX_IMPORT_BYTES = 5 * 1024 * 1024 // 5 MB safety cap
+    const val MIN_EPOCH_DAY = 10957L // 2000-01-01
+    const val MAX_EPOCH_DAY = 54787L // 2120-01-01
 
     fun toJson(payload: BackupPayload): String {
         val root = JSONObject()
@@ -28,6 +30,7 @@ object BackupSerializer {
             habitsArr.put(JSONObject().apply {
                 put("id", h.id)
                 put("name", h.name)
+                if (h.description.isNotBlank()) put("description", h.description)
                 put("type", h.type.name)
                 put("goalType", h.goalType.name)
                 put("targetValue", h.targetValue)
@@ -104,6 +107,7 @@ object BackupSerializer {
                 Habit(
                     id = o.optLong("id", 0L),
                     name = name,
+                    description = o.optString("description", "").trim().take(200),
                     type = enumOrDefault(o.optString("type"), HabitType.BOOLEAN),
                     goalType = enumOrDefault(o.optString("goalType"), GoalType.AT_LEAST),
                     targetValue = o.optDouble("targetValue", 1.0).takeIf { it.isFinite() && it >= 0.0 } ?: 1.0,
@@ -120,7 +124,8 @@ object BackupSerializer {
                     colorArgb = o.optLong("colorArgb", 0xFF2DD4BFL),
                     sortOrder = o.optInt("sortOrder", i),
                     archived = o.optBoolean("archived", false),
-                    createdEpochDay = o.optLong("createdEpochDay", LocalDate.now().toEpochDay()),
+                    createdEpochDay = o.optLong("createdEpochDay", LocalDate.now().toEpochDay())
+                        .coerceIn(MIN_EPOCH_DAY, MAX_EPOCH_DAY),
                     reminderHour = if (o.has("reminderHour") && !o.isNull("reminderHour")) {
                         o.optInt("reminderHour").coerceIn(0, 23)
                     } else null,
@@ -131,6 +136,7 @@ object BackupSerializer {
                     progressionStep = o.optDouble("progressionStep", 1.0).takeIf { it.isFinite() && it > 0.0 } ?: 1.0,
                     progressionThreshold = o.optInt("progressionThreshold", 14).coerceIn(1, 365),
                     progressionBaselineEpochDay = o.optLong("progressionBaselineEpochDay", LocalDate.now().toEpochDay())
+                        .coerceIn(MIN_EPOCH_DAY, MAX_EPOCH_DAY)
                 )
             )
         }
@@ -139,10 +145,12 @@ object BackupSerializer {
         val eArr = root.optJSONArray("entries") ?: JSONArray()
         for (i in 0 until eArr.length()) {
             val o = eArr.getJSONObject(i)
+            val ep = o.optLong("epochDay", Long.MIN_VALUE)
+            if (ep !in MIN_EPOCH_DAY..MAX_EPOCH_DAY) continue
             entries.add(
                 HabitEntry(
-                    habitId = o.optLong("habitId", 0L),
-                    epochDay = o.optLong("epochDay", 0L),
+                    habitId = o.optLong("habitId", -1L),
+                    epochDay = ep,
                     status = enumOrDefault(o.optString("status"), DayStatus.NONE),
                     value = o.optDouble("value", 0.0).takeIf { it.isFinite() && it >= 0.0 } ?: 0.0,
                     targetSnapshot = o.optDouble("targetSnapshot", 1.0).takeIf { it.isFinite() && it >= 0.0 } ?: 1.0,
@@ -159,9 +167,9 @@ object BackupSerializer {
         val pArr = root.optJSONArray("pauses") ?: JSONArray()
         for (i in 0 until pArr.length()) {
             val o = pArr.getJSONObject(i)
-            val s = o.optLong("startEpochDay", 0L)
+            val s = o.optLong("startEpochDay", Long.MIN_VALUE)
             val e = o.optLong("endEpochDay", s)
-            if (s <= e) {
+            if (s in MIN_EPOCH_DAY..MAX_EPOCH_DAY && e in MIN_EPOCH_DAY..MAX_EPOCH_DAY && s <= e) {
                 pauses.add(
                     PausePeriod(
                         habitId = if (o.has("habitId") && !o.isNull("habitId")) o.optLong("habitId") else null,
@@ -221,7 +229,7 @@ object BackupSerializer {
     }
 
     fun csvEscape(raw: String): String {
-        var s = raw.replace("\r\n", " ").replace('\n', ' ')
+        var s = raw.replace("\r\n", " ").replace('\n', ' ').replace('\r', ' ')
         if (s.isNotEmpty() && s[0] in charArrayOf('=', '+', '-', '@', '\t', '\r')) {
             s = "'$s"
         }

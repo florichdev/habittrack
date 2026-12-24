@@ -1,6 +1,8 @@
 package ru.florichdev.habits.ui.screens
 
+import android.net.Uri
 import android.os.Build
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -26,10 +28,14 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.DateRange
+import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Star
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalButton
@@ -41,6 +47,7 @@ import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -127,9 +134,13 @@ fun SettingsScreen(
     onDeleteArchived: (Long) -> Unit,
     onExportJson: () -> Unit,
     onImportJson: () -> Unit,
-    onExportCsv: () -> Unit
+    onExportCsv: () -> Unit,
+    onPickSafFolder: () -> Unit,
+    onRunSafBackupNow: () -> Unit,
+    onClearSafFolder: () -> Unit
 ) {
     val strings = LocalStrings.current
+    val isEn = strings.appTitle == "HabitTrack"
     val sem = LocalSemanticColors.current
     val tokens = LocalUiTokens.current
     val context = LocalContext.current
@@ -143,6 +154,8 @@ fun SettingsScreen(
     }
 
     var showCustomColorDialog by remember { mutableStateOf(false) }
+    var pendingDeleteHabitId by remember { mutableStateOf<Long?>(null) }
+    var showAdvancedAppearance by remember { mutableStateOf(false) }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -335,6 +348,7 @@ fun SettingsScreen(
                                 val col = preset.swatchColor()
                                 Box(
                                     modifier = Modifier
+                                        .minimumInteractiveComponentSize()
                                         .size(38.dp)
                                         .clip(CircleShape)
                                         .background(col)
@@ -349,7 +363,7 @@ fun SettingsScreen(
                                     if (selected) {
                                         Icon(
                                             Icons.Rounded.Check,
-                                            contentDescription = null,
+                                            contentDescription = preset.name,
                                             tint = contrastingOnColor(col),
                                             modifier = Modifier.size(18.dp)
                                         )
@@ -417,8 +431,41 @@ fun SettingsScreen(
                     }
                 }
 
-                // UI Scale, Corner Style & Density
-                ExpressiveCard(position = ExpressiveGroupPos.MIDDLE) {
+                // Collapsible Advanced Appearance toggle (UI Scale, Corner Style, Density, App Icon)
+                ExpressiveCard(
+                    position = if (showAdvancedAppearance) ExpressiveGroupPos.MIDDLE else ExpressiveGroupPos.BOTTOM,
+                    modifier = Modifier.clickable { showAdvancedAppearance = !showAdvancedAppearance }
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+                            Text(
+                                text = if (isEn) "Advanced" else "Дополнительно",
+                                style = MaterialTheme.typography.titleMedium,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Spacer(Modifier.height(2.dp))
+                            Text(
+                                text = if (isEn) "Scale, corner roundness, density & app icon" else "Масштаб, скругление, плотность и иконка",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Icon(
+                            imageVector = if (showAdvancedAppearance) Icons.Rounded.KeyboardArrowUp else Icons.Rounded.KeyboardArrowDown,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+
+                // UI Scale, Corner Style, Density & App Icon (expanded)
+                AnimatedVisibility(visible = showAdvancedAppearance) {
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        ExpressiveCard(position = ExpressiveGroupPos.MIDDLE) {
                     Text(
                         strings.uiScaleTitle,
                         style = MaterialTheme.typography.titleMedium,
@@ -525,6 +572,8 @@ fun SettingsScreen(
                         }
                     }
                 }
+                    }
+                }
             }
         }
 
@@ -624,6 +673,42 @@ fun SettingsScreen(
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 ExpressiveCard(position = ExpressiveGroupPos.TOP) {
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        val todayEp = state.today.toEpochDay()
+                        val lastBackup = s.lastBackupEpochDay
+                        val daysSinceBackup = lastBackup?.let { todayEp - it }
+                        val lastBackupLabel = if (lastBackup != null) {
+                            val dStr = DateFormatting.formatSystemShortDate(context, java.time.LocalDate.ofEpochDay(lastBackup))
+                            if (isEn) "Last JSON backup: $dStr" else "Последний JSON-бэкап: $dStr"
+                        } else {
+                            if (isEn) "No manual JSON backup saved yet" else "Резервная копия JSON ещё не сохранялась"
+                        }
+                        Text(
+                            text = lastBackupLabel,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        if (state.activeHabits.isNotEmpty() && (daysSinceBackup == null || daysSinceBackup >= 14L)) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(sem.frozen.copy(alpha = 0.14f))
+                                    .padding(horizontal = 12.dp, vertical = 8.dp)
+                            ) {
+                                Text(
+                                    text = if (daysSinceBackup == null) {
+                                        if (isEn) "Tip: save a local JSON backup to protect your habit history."
+                                        else "Совет: сохраните локальный JSON-бэкап, чтобы защитить историю."
+                                    } else {
+                                        if (isEn) "Reminder: $daysSinceBackup d since last backup. Consider saving a fresh copy."
+                                        else "Напоминание: прошло $daysSinceBackup дн. без бэкапа. Стоит обновить копию."
+                                    },
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = sem.frozen
+                                )
+                            }
+                        }
+
                         FilledTonalButton(
                             onClick = onExportJson,
                             shape = CircleShape,
@@ -644,6 +729,72 @@ fun SettingsScreen(
                             modifier = Modifier.fillMaxWidth().height(46.dp)
                         ) {
                             Text(strings.exportCsv, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
+                        }
+
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            text = if (isEn) "Weekly Auto-Backup (local SAF folder)" else "Автобэкап раз в неделю (локальная папка)",
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        val safSummary = if (s.safBackupTreeUri != null) {
+                            val decoded = Uri.decode(s.safBackupTreeUri).substringAfterLast(':').ifBlank { s.safBackupTreeUri }
+                            val lastSaf = s.lastSafBackupEpochDay?.let {
+                                DateFormatting.formatSystemShortDate(context, java.time.LocalDate.ofEpochDay(it))
+                            }
+                            if (isEn) {
+                                "Folder: $decoded (keeps last 5 files)" + (lastSaf?.let { " · Last: $it" } ?: "")
+                            } else {
+                                "Папка: $decoded (ротация 5 файлов)" + (lastSaf?.let { " · Посл.: $it" } ?: "")
+                            }
+                        } else {
+                            if (isEn) "Not configured. Automatically rotates last 5 JSON files locally."
+                            else "Не настроено. Локально хранит 5 последних JSON-файлов."
+                        }
+                        Text(
+                            text = safSummary,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            FilledTonalButton(
+                                onClick = onPickSafFolder,
+                                shape = CircleShape,
+                                modifier = Modifier.weight(1f).height(44.dp)
+                            ) {
+                                Text(
+                                    if (s.safBackupTreeUri == null) {
+                                        if (isEn) "Pick folder" else "Выбрать папку"
+                                    } else {
+                                        if (isEn) "Change" else "Сменить"
+                                    },
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                            if (s.safBackupTreeUri != null) {
+                                OutlinedButton(
+                                    onClick = onRunSafBackupNow,
+                                    shape = CircleShape,
+                                    modifier = Modifier.weight(1f).height(44.dp)
+                                ) {
+                                    Text(if (isEn) "Run now" else "Сейчас", maxLines = 1)
+                                }
+                                OutlinedButton(
+                                    onClick = onClearSafFolder,
+                                    shape = CircleShape,
+                                    modifier = Modifier.height(44.dp)
+                                ) {
+                                    Icon(
+                                        Icons.Rounded.Delete,
+                                        contentDescription = if (isEn) "Disable auto-backup" else "Отключить автобэкап",
+                                        tint = sem.missed
+                                    )
+                                }
+                            }
                         }
                     }
                 }
@@ -678,7 +829,7 @@ fun SettingsScreen(
                                     modifier = Modifier.weight(1f)
                                 )
                                 TextButton(onClick = { onRestoreArchived(h.id) }) { Text(strings.restore) }
-                                TextButton(onClick = { onDeleteArchived(h.id) }) {
+                                TextButton(onClick = { pendingDeleteHabitId = h.id }) {
                                     Text(strings.delete, color = sem.missed)
                                 }
                             }
@@ -880,6 +1031,31 @@ fun SettingsScreen(
                 }
             }
         }
+    }
+
+    pendingDeleteHabitId?.let { id ->
+        AlertDialog(
+            onDismissRequest = { pendingDeleteHabitId = null },
+            shape = RoundedCornerShape(28.dp),
+            containerColor = MaterialTheme.colorScheme.surfaceContainer,
+            titleContentColor = MaterialTheme.colorScheme.onSurface,
+            textContentColor = MaterialTheme.colorScheme.onSurface,
+            title = { Text(strings.confirmDeleteTitle) },
+            text = { Text(strings.confirmDeleteMsg) },
+            confirmButton = {
+                TextButton(onClick = {
+                    pendingDeleteHabitId = null
+                    onDeleteArchived(id)
+                }) {
+                    Text(strings.delete, color = sem.missed, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingDeleteHabitId = null }) {
+                    Text(strings.cancel)
+                }
+            }
+        )
     }
 
     if (showCustomColorDialog) {

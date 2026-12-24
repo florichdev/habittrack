@@ -24,6 +24,7 @@ import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -40,6 +41,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -56,9 +58,11 @@ import ru.florichdev.habits.ui.components.WeekdayBarChart
 import ru.florichdev.habits.ui.components.YearHeatmapView
 import ru.florichdev.habits.ui.components.liquidGlassSurface
 import ru.florichdev.habits.ui.i18n.LocalStrings
+import ru.florichdev.habits.ui.i18n.translateDefaultSkipReason
 import ru.florichdev.habits.ui.theme.LocalSemanticColors
 import ru.florichdev.habits.ui.theme.LocalUiTokens
 import ru.florichdev.habits.ui.theme.contrastingOnColor
+import ru.florichdev.habits.ui.util.DateFormatting
 import ru.florichdev.habits.ui.viewmodel.HabitItemUi
 import java.time.LocalDate
 import java.time.YearMonth
@@ -97,6 +101,7 @@ fun HabitDetailScreen(
         ) {
             Box(
                 modifier = Modifier
+                    .minimumInteractiveComponentSize()
                     .size(40.dp)
                     .liquidGlassSurface(shape = CircleShape, baseColor = sem.cardSurface)
                     .clickable(onClick = onBack),
@@ -104,7 +109,7 @@ fun HabitDetailScreen(
             ) {
                 Icon(
                     Icons.AutoMirrored.Rounded.ArrowBack,
-                    contentDescription = null,
+                    contentDescription = if (strings.appTitle == "HabitTrack") "Back" else "Назад",
                     tint = MaterialTheme.colorScheme.onSurface
                 )
             }
@@ -118,6 +123,7 @@ fun HabitDetailScreen(
             )
             Box(
                 modifier = Modifier
+                    .minimumInteractiveComponentSize()
                     .size(40.dp)
                     .liquidGlassSurface(shape = CircleShape, baseColor = sem.cardSurface)
                     .clickable(onClick = onEdit),
@@ -132,6 +138,7 @@ fun HabitDetailScreen(
             }
             Box(
                 modifier = Modifier
+                    .minimumInteractiveComponentSize()
                     .size(40.dp)
                     .liquidGlassSurface(shape = CircleShape, baseColor = sem.cardSurface)
                     .clickable { showDeleteDialog = true },
@@ -154,6 +161,15 @@ fun HabitDetailScreen(
                 .padding(bottom = 44.dp),
             verticalArrangement = Arrangement.spacedBy(tokens.itemGap)
         ) {
+            if (item.habit.description.isNotBlank()) {
+                ExpressiveCard {
+                    Text(
+                        text = item.habit.description,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
             Row(modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 MetricPill(
                     label = strings.strengthLabel,
@@ -193,7 +209,11 @@ fun HabitDetailScreen(
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     IconButton(onClick = { displayedMonth = displayedMonth.minusMonths(1) }) {
-                        Icon(Icons.AutoMirrored.Rounded.KeyboardArrowLeft, contentDescription = null, tint = MaterialTheme.colorScheme.onSurface)
+                        Icon(
+                            Icons.AutoMirrored.Rounded.KeyboardArrowLeft,
+                            contentDescription = if (strings.appTitle == "HabitTrack") "Previous month" else "Предыдущий месяц",
+                            tint = MaterialTheme.colorScheme.onSurface
+                        )
                     }
                     Text(
                         text = "${strings.monthNames[displayedMonth.monthValue - 1]} ${displayedMonth.year}",
@@ -201,7 +221,11 @@ fun HabitDetailScreen(
                         color = MaterialTheme.colorScheme.onSurface
                     )
                     IconButton(onClick = { displayedMonth = displayedMonth.plusMonths(1) }) {
-                        Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurface)
+                        Icon(
+                            Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                            contentDescription = if (strings.appTitle == "HabitTrack") "Next month" else "Следующий месяц",
+                            tint = MaterialTheme.colorScheme.onSurface
+                        )
                     }
                 }
 
@@ -322,6 +346,11 @@ fun HabitDetailScreen(
                     )
                 } else {
                     item.stats.skipReasons.forEach { (reason, count) ->
+                        val topWd = item.stats.skipReasonTopDays[reason]?.let { strings.weekdayShorts.getOrNull(it) }
+                        val isEnDetail = strings.appTitle == "HabitTrack"
+                        val wdSuffix = if (topWd != null && count >= 2) {
+                            if (isEnDetail) " · mostly $topWd" else " · чаще $topWd"
+                        } else ""
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -329,9 +358,10 @@ fun HabitDetailScreen(
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
                             Text(
-                                reason,
+                                "${strings.translateDefaultSkipReason(reason)}$wdSuffix",
                                 style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurface
+                                color = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.weight(1f).padding(end = 8.dp)
                             )
                             Text(
                                 text = "${count}×",
@@ -339,6 +369,48 @@ fun HabitDetailScreen(
                                 color = sem.missed,
                                 fontWeight = FontWeight.Bold
                             )
+                        }
+                    }
+                }
+            }
+
+            // Recent Notes & Skip Log (last 10 non-empty entries)
+            val recentLogs = remember(item.entriesByDay) {
+                item.entriesByDay.values
+                    .filter { it.note.isNotBlank() || !it.skipReason.isNullOrBlank() }
+                    .sortedByDescending { it.epochDay }
+                    .take(10)
+            }
+            if (recentLogs.isNotEmpty()) {
+                val context = LocalContext.current
+                val isEnLog = strings.appTitle == "HabitTrack"
+                ExpressiveCard {
+                    Text(
+                        text = if (isEnLog) "Recent notes & skip log" else "Последние заметки и причины",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    recentLogs.forEach { entry ->
+                        val dStr = DateFormatting.formatSystemShortDate(context, LocalDate.ofEpochDay(entry.epochDay))
+                        val reasonStr = entry.skipReason?.let { strings.translateDefaultSkipReason(it) }
+                        Column(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+                            Text(
+                                text = buildString {
+                                    append(dStr)
+                                    if (!reasonStr.isNullOrBlank()) append(" · $reasonStr")
+                                },
+                                style = MaterialTheme.typography.labelMedium,
+                                color = if (!reasonStr.isNullOrBlank()) sem.missed else MaterialTheme.colorScheme.primary,
+                                fontWeight = FontWeight.Bold
+                            )
+                            if (entry.note.isNotBlank()) {
+                                Text(
+                                    text = entry.note,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
                         }
                     }
                 }
