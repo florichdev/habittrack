@@ -22,7 +22,7 @@
 
 ## 🇷🇺 О проекте
 
-**Трекер привычек (HabitTrack)** — лёгкое (~2,3 МБ), быстрое и приватное приложение без рекламы, скрытой аналитики, регистрации и подписок. Все данные хранятся только на вашем устройстве.
+**Трекер привычек (HabitTrack)** — лёгкое (~2,5 МБ), быстрое и приватное приложение без рекламы, скрытой аналитики, регистрации и подписок. Все данные хранятся только на вашем устройстве.
 
 ### 📱 Версия для iPhone (iOS) и ПК (браузер)
 
@@ -63,13 +63,9 @@
 | 8 сменных иконок и Dynamic Color (Android 12+) | Да | Нет |
 | Боковая панель и горячие клавиши (`N`, `1–4`, `←/→`) | Нет | Да (ПК / широкий экран) |
 
-### 📸 Чек-лист визуальных материалов для релиза
-- [ ] Скриншоты Android (Светлая, Тёмная, AMOLED темы + виджеты `2×2`/`4×2`/`4×4`) в `docs/screenshots/`
-- [ ] Скриншот PWA (Desktop + iPhone Safari) и короткая GIF-демка в `README.md`
-
 ### 🛠 Технологии и сборка
 
-- **Android:** Kotlin, Jetpack Compose, Material 3, Room (`v2`, авто-миграция + экспорт схем), DataStore Preferences, нативный виджет (`AppWidgetProvider`), локальные напоминания (`AlarmManager` + `Snooze`).
+- **Android:** Kotlin, Jetpack Compose, Material 3, Room (`v2`, явные миграции + экспорт схем), DataStore Preferences, нативный виджет (`AppWidgetProvider`), локальные напоминания (`AlarmManager` + `Snooze`).
 - **Веб-версия (iOS и ПК):** чистые HTML5 / CSS3 / нативные ES-модули (`docs/js/i18n.js`, `domain.js`, `storage.js`, `modals.js`, `views.js`, `main.js`) без сторонних библиотек и сборщиков, Service Worker (`docs/sw.js`) для 100% автономной работы.
 - **Требования для сборки Android:** JDK 17+, Android SDK (`minSdk = 26`, `targetSdk = 36`).
 
@@ -91,7 +87,7 @@ node --check docs/sw.js && for f in docs/js/*.js; do node --check "$f"; done && 
 
 ## 🇬🇧 Overview
 
-**HabitTrack** is a lightweight (~2.3 MB), open-source, privacy-first habit tracker for **Android**, **iOS (PWA)**, and **Desktop**. Zero ads, zero telemetry, zero cloud lock-in, and zero subscriptions.
+**HabitTrack** is a lightweight (~2.5 MB), open-source, privacy-first habit tracker for **Android**, **iOS (PWA)**, and **Desktop**. Zero ads, zero telemetry, zero cloud lock-in, and zero subscriptions.
 
 ### 🌐 Web App for iOS & Desktop (PWA)
 
@@ -104,18 +100,18 @@ Launch directly in your browser — works 100% offline with full Android JSON ba
 ### ✨ Key Features
 
 - **Liquid Glass UI with Adjustable Transparency** — translucent glass surfaces, specular highlights, and aurora glow with a live transparency slider (`0%` solid → `100%` full glass).
-- **Montserrat Typography** — crisp bundled Google Font across the entire interface.
+- **Montserrat Typography** — bundled font works 100% offline (TTF on Android, self-hosted WOFF in PWA, zero requests to Google).
 - **Mini-Goal ("Low-Energy Mode")** — set both a main target *(e.g., 20 min reading)* and a mini target *(5 min)*. On tough days, mark Minimum to preserve your streak while contributing a fair `0.65` weight to **Habit Strength**.
-- **Vacation & Sick Pauses (Freeze)** — freeze all or selected habits for any date range without decaying streaks or Habit Strength.
+- **Vacation & Sick Pauses (Freeze)** — freeze all or selected habits for any date range (with calendar date pickers) without decaying streaks or Habit Strength.
 - **Smart Target Progression** — suggests raising your target only after `N` full completions (`DONE`), keeping past history intact via per-entry target snapshots.
 - **Build & Quit Habits** — supports `Boolean (Yes/No)` and `Numeric` counters across `At Least (≥)` and `At Most / Quit (≤)` goals.
-- **1-Tap Skip Reasons & Daily Notes** — log why a habit was skipped in one tap and track top skip reasons in Statistics.
+- **1-Tap Skip Reasons & Daily Notes** — log why a habit was skipped in one tap, browse the recent notes feed, and see weekday skip patterns in Statistics.
 - **Deep UI Customization:**
   - Light, Dark, and pure `#000000` **AMOLED** modes, dynamic wallpaper colors (Android 12+), plus a full **2D HSV Color Picker & `#HEX` input** for both the app theme and individual habits.
   - Adjustable **UI & text scale**, **card corner roundness**, **list density**, and **8 switchable launcher icons** (including Liquid Glass, Brushed Metal, Neon, Velvet Gold, Sunset, AMOLED).
-- **Calendar, Widgets & Notifications:** ISO **Monday – Sunday** week view + 52-week heatmap, **Day Cutoff (`00:00–05:00`)** for night owls, instant `RU / EN` language switch, **3 Liquid Glass Home Screen Widgets (`2×2`, `4×2`, `4×4`)** with Light/Dark/AMOLED adaptation, and actionable notification shade buttons (`Done` / `Minimum`).
-- **Data Portability:** local **JSON** backup/restore (fully compatible between Android & iOS/PC Web App) and Excel-ready **CSV** export.
-- **In-App GitHub Releases Updater:** internet access is used strictly to check [GitHub Releases](https://github.com/florichdev/habittrack/releases/latest) for new versions — zero ads or telemetry.
+- **Calendar, Widgets & Notifications:** ISO **Monday – Sunday** week view + 52-week heatmap, **Day Cutoff (`00:00–05:00`)** for night owls, instant `RU / EN` language switch, desktop PWA shortcuts (`N`, `1–4`, `←/→`, `Esc`), **3 Liquid Glass Home Screen Widgets (`2×2`, `4×2`, `4×4`)** with Light/Dark/AMOLED adaptation, and actionable notification shade buttons (`Done`, `Minimum`, `+30m` Snooze).
+- **Data Portability:** local **JSON** backup/restore (**Merge** and **Replace all** modes, fully compatible between Android & iOS/PC Web App), weekly local SAF auto-backup on Android (5-file rotation), backup reminders, and Excel-ready **CSV** export (UTF-8 BOM, `;`, formula injection protection).
+- **Opt-In GitHub Releases Updater:** auto-check is off by default and throttled (at most once every 24h); internet access is used strictly to check [GitHub Releases](https://github.com/florichdev/habittrack/releases/latest) with `SHA256SUMS.txt` published alongside APKs. A 100% offline build without the `INTERNET` permission is available via `-PofflineOnly=true`.
 
 ---
 
