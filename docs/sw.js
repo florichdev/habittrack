@@ -1,4 +1,5 @@
-const CACHE_NAME = 'habittrack-pwa-v1.4.0';
+const CACHE_PREFIX = 'habittrack-pwa-';
+const CACHE_NAME = CACHE_PREFIX + 'v1.4.0-r1';
 const CORE_ASSETS = [
   './',
   './index.html',
@@ -29,16 +30,15 @@ self.addEventListener('install', (event) => {
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys().then((keys) =>
-      Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
-    )
+      Promise.all(keys.filter((k) => k.startsWith(CACHE_PREFIX) && k !== CACHE_NAME).map((k) => caches.delete(k)))
+    ).then(() => self.clients.claim())
   );
-  self.clients.claim();
 });
 
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
   const url = new URL(event.request.url);
-  if (url.origin !== self.location.origin) return;
+  if (url.origin !== self.location.origin || !url.href.startsWith(self.registration.scope)) return;
 
   const isStaticAsset =
     url.pathname.includes('/fonts/') ||
@@ -48,7 +48,7 @@ self.addEventListener('fetch', (event) => {
           if (isStaticAsset) {
             // Cache-first for immutable icons & self-hosted fonts
             event.respondWith(
-              caches.match(event.request).then((cached) => {
+              caches.open(CACHE_NAME).then(cache => cache.match(event.request)).then((cached) => {
                 if (cached) return cached;
                 return fetch(event.request).then((resp) => {
                   if (resp && resp.status === 200) {
@@ -72,6 +72,6 @@ self.addEventListener('fetch', (event) => {
       }
       return resp;
     })
-    .catch(() => caches.match(event.request))
+    .catch(() => caches.open(CACHE_NAME).then(cache => cache.match(event.request)))
 );
 });
